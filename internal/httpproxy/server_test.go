@@ -31,7 +31,7 @@ func TestHandleRequest(t *testing.T) {
 
 			response := httptest.NewRecorder()
 
-			handleRequest(response, request)
+			handleRequest(response, request, nil)
 
 			if response.Code != tt.want {
 				t.Errorf("status = %d, want %d", response.Code, tt.want)

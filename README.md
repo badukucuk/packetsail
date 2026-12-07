@@ -7,6 +7,7 @@ PacketSail is an open-source DPI circumvention tool written in Go, currently und
 - Local HTTP CONNECT proxy
 - Bidirectional TCP tunneling
 - TCP half-close support
+- DNS over HTTPS (DoH) with IPv4 resolution
 
 ## License
 
