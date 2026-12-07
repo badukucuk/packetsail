@@ -8,13 +8,17 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/badukucuk/packetsail/internal/dns"
 )
 
 // ListenAndServe starts a local HTTP proxy server.
-func ListenAndServe(address string) error {
+func ListenAndServe(address string, resolver *dns.Resolver) error {
 	server := &http.Server{
-		Addr:              address,
-		Handler:           http.HandlerFunc(handleRequest),
+		Addr: address,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			handleRequest(w, r, resolver)
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -28,7 +32,7 @@ func ListenAndServe(address string) error {
 	return server.Serve(listener)
 }
 
-func handleRequest(w http.ResponseWriter, r *http.Request) {
+func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolver) {
 	if r.Method != http.MethodConnect {
 		w.Header().Set("Allow", http.MethodConnect)
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -53,7 +57,20 @@ func handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	upstream, err := net.DialTimeout("tcp", r.Host, 5*time.Second)
+	destination := r.Host
+
+	if net.ParseIP(host) == nil {
+		addresses, err := resolver.LookupIPv4(r.Context(), host)
+		if err != nil {
+			log.Printf("DNS lookup failed: %s: %v", host, err)
+			http.Error(w, "DNS lookup failed", http.StatusBadGateway)
+			return
+		}
+
+		destination = net.JoinHostPort(addresses[0].String(), port)
+	}
+
+	upstream, err := net.DialTimeout("tcp", destination, 5*time.Second)
 	if err != nil {
 		log.Printf("Connection failed: %s: %v", r.Host, err)
 		http.Error(w, "Connection failed", http.StatusBadGateway)

@@ -3,11 +3,14 @@ package main
 import (
 	"log"
 
+	"github.com/badukucuk/packetsail/internal/dns"
 	"github.com/badukucuk/packetsail/internal/httpproxy"
 )
 
 func main() {
-	if err := httpproxy.ListenAndServe("127.0.0.1:9877"); err != nil {
+	resolver := dns.NewResolver("https://dns.google/resolve")
+
+	if err := httpproxy.ListenAndServe("127.0.0.1:9877", resolver); err != nil {
 		log.Fatal(err)
 	}
 }
