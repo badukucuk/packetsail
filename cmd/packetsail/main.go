@@ -1,7 +1,13 @@
 package main
 
-import "fmt"
+import (
+	"log"
+
+	"github.com/badukucuk/packetsail/internal/httpproxy"
+)
 
 func main() {
-	fmt.Println("PacketSail")
+	if err := httpproxy.ListenAndServe("127.0.0.1:9877"); err != nil {
+		log.Fatal(err)
+	}
 }
