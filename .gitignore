@@ -1,2 +1,5 @@
+# Build artifacts
 /bin/
+
+# macOS metadata
 .DS_Store
