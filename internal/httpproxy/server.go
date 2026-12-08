@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/badukucuk/packetsail/internal/dns"
+	"github.com/badukucuk/packetsail/internal/tlsfrag"
 )
 
 // ListenAndServe starts a local HTTP proxy server.
@@ -98,10 +99,26 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 	var wg sync.WaitGroup
 	wg.Add(1)
 
-	// Preserve any client data already buffered by the HTTP server.
+	// Process the initial TLS record while preserving buffered client data.
 	go func() {
 		defer wg.Done()
-		relay(upstream, buffered, client)
+
+		if err := client.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+			client.Close()
+			upstream.Close()
+			return
+		}
+
+		err := tlsfrag.ForwardInitialRecord(upstream, buffered.Reader)
+		clearErr := client.SetReadDeadline(time.Time{})
+
+		if err != nil || clearErr != nil {
+			client.Close()
+			upstream.Close()
+			return
+		}
+
+		relay(upstream, buffered.Reader, client)
 	}()
 
 	relay(client, upstream, upstream)
