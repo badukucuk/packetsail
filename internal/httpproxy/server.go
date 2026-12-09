@@ -28,7 +28,7 @@ func ListenAndServe(address string, resolver *dns.Resolver) error {
 		return err
 	}
 
-	log.Printf("PacketSail | HTTP proxy listening on %s", listener.Addr())
+	log.Printf("HTTP proxy listening on %s", listener.Addr())
 
 	return server.Serve(listener)
 }
@@ -63,7 +63,7 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 	if net.ParseIP(host) == nil {
 		addresses, err := resolver.LookupIPv4(r.Context(), host)
 		if err != nil {
-			log.Printf("DNS lookup failed: %s: %v", host, err)
+			log.Print("DNS lookup failed")
 			http.Error(w, "DNS lookup failed", http.StatusBadGateway)
 			return
 		}
@@ -73,7 +73,7 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 
 	upstream, err := net.DialTimeout("tcp", destination, 5*time.Second)
 	if err != nil {
-		log.Printf("Connection failed: %s: %v", r.Host, err)
+		log.Print("Connection failed")
 		http.Error(w, "Connection failed", http.StatusBadGateway)
 		return
 	}
@@ -81,7 +81,7 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 
 	client, buffered, err := hijacker.Hijack()
 	if err != nil {
-		log.Printf("Hijack connection: %v", err)
+		log.Print("Connection hijack failed")
 		return
 	}
 	defer client.Close()
@@ -93,8 +93,6 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 	if err := buffered.Flush(); err != nil {
 		return
 	}
-
-	log.Printf("Tunnel established: %s", r.Host)
 
 	var wg sync.WaitGroup
 	wg.Add(1)
