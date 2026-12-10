@@ -18,6 +18,41 @@ func TestParseResponseErrors(t *testing.T) {
 			body: `{"Status":`,
 		},
 		{
+			name: "trailing data",
+			body: `{
+				"Status": 0,
+				"Answer": [
+					{"type": 1, "data": "192.0.2.10"}
+				]
+			} invalid data`,
+		},
+		{
+			name: "multiple JSON values",
+			body: `{
+				"Status": 0,
+				"Answer": [
+					{"type": 1, "data": "192.0.2.10"}
+				]
+			} {"Status": 3}`,
+		},
+		{
+			name: "missing DNS status",
+			body: `{
+				"Answer": [
+					{"type": 1, "data": "192.0.2.10"}
+				]
+			}`,
+		},
+		{
+			name: "null DNS status",
+			body: `{
+				"Status": null,
+				"Answer": [
+					{"type": 1, "data": "192.0.2.10"}
+				]
+			}`,
+		},
+		{
 			name: "DNS failure",
 			body: `{"Status": 3}`,
 		},
@@ -109,5 +144,43 @@ func TestLookupIPv4HTTPError(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "HTTP status 503") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestLookupIPv4ResponseSize(t *testing.T) {
+	const limit = 1 << 20
+	const body = `{"Status":0,"Answer":[{"type":1,"data":"192.0.2.10"}]}`
+
+	tests := []struct {
+		name    string
+		size    int
+		wantErr bool
+	}{
+		{"maximum size", limit, false},
+		{"oversized response", limit + 1, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := body + strings.Repeat(" ", tt.size-len(body))
+
+			server := httptest.NewServer(http.HandlerFunc(
+				func(w http.ResponseWriter, r *http.Request) {
+					_, _ = w.Write([]byte(data))
+				},
+			))
+			defer server.Close()
+
+			resolver := NewResolver(server.URL)
+
+			_, err := resolver.LookupIPv4(
+				context.Background(),
+				"example.com",
+			)
+
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("error = %v, want error: %t", err, tt.wantErr)
+			}
+		})
 	}
 }

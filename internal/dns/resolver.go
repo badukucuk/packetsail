@@ -18,7 +18,7 @@ type Resolver struct {
 }
 
 type response struct {
-	Status int  `json:"Status"`
+	Status *int `json:"Status"`
 	TC     bool `json:"TC"`
 	Answer []struct {
 		Type int    `json:"type"`
@@ -69,13 +69,25 @@ func (r *Resolver) LookupIPv4(ctx context.Context, hostname string) ([]net.IP, e
 		return nil, fmt.Errorf("DNS server returned HTTP status %d", resp.StatusCode)
 	}
 
-	return parseResponse(io.LimitReader(resp.Body, 1<<20))
+	return parseResponse(resp.Body)
 }
 
 func parseResponse(body io.Reader) ([]net.IP, error) {
+	const maxResponseSize = 1 << 20
+
+	// Read one extra byte to detect oversized responses.
+	data, err := io.ReadAll(io.LimitReader(body, maxResponseSize+1))
+	if err != nil {
+		return nil, fmt.Errorf("read DNS response: %w", err)
+	}
+
+	if len(data) > maxResponseSize {
+		return nil, fmt.Errorf("DNS response exceeds size limit")
+	}
+
 	var result response
 
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, fmt.Errorf("decode DNS response: %w", err)
 	}
 
@@ -83,8 +95,12 @@ func parseResponse(body io.Reader) ([]net.IP, error) {
 		return nil, fmt.Errorf("DNS response was truncated")
 	}
 
-	if result.Status != 0 {
-		return nil, fmt.Errorf("DNS lookup failed with response code %d", result.Status)
+	if result.Status == nil {
+		return nil, fmt.Errorf("missing DNS response status")
+	}
+
+	if *result.Status != 0 {
+		return nil, fmt.Errorf("DNS lookup failed with response code %d", *result.Status)
 	}
 
 	var addresses []net.IP
