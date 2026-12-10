@@ -19,7 +19,12 @@ func TestHandleRequest(t *testing.T) {
 	}{
 		{"unsupported method", http.MethodGet, "example.com", 405},
 		{"missing port", http.MethodConnect, "example.com", 400},
+		{"empty host", http.MethodConnect, ":443", 400},
+		{"empty port", http.MethodConnect, "example.com:", 400},
+		{"empty destination", http.MethodConnect, "", 400},
 		{"invalid port", http.MethodConnect, "example.com:abc", 400},
+		{"negative port", http.MethodConnect, "example.com:-1", 400},
+		{"signed port", http.MethodConnect, "example.com:+443", 400},
 		{"zero port", http.MethodConnect, "example.com:0", 400},
 		{"out of range port", http.MethodConnect, "example.com:65536", 400},
 	}

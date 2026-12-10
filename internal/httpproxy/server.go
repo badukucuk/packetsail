@@ -46,8 +46,8 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 		return
 	}
 
-	portNumber, err := strconv.Atoi(port)
-	if err != nil || portNumber < 1 || portNumber > 65535 {
+	portNumber, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || portNumber == 0 {
 		http.Error(w, "Invalid destination port", http.StatusBadRequest)
 		return
 	}
