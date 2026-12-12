@@ -1,6 +1,7 @@
 package httpproxy
 
 import (
+	"bufio"
 	"io"
 	"log"
 	"net"
@@ -112,11 +113,7 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 	}
 	defer client.Close()
 
-	if _, err := buffered.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
-		return
-	}
-
-	if err := buffered.Flush(); err != nil {
+	if err := writeConnectionResponse(client, buffered.Writer, 10*time.Second); err != nil {
 		return
 	}
 
@@ -148,6 +145,22 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 	relay(client, upstream, upstream)
 
 	wg.Wait()
+}
+
+func writeConnectionResponse(client net.Conn, writer *bufio.Writer, timeout time.Duration) error {
+	if err := client.SetWriteDeadline(time.Now().Add(timeout)); err != nil {
+		return err
+	}
+
+	if _, err := writer.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+		return err
+	}
+
+	if err := writer.Flush(); err != nil {
+		return err
+	}
+
+	return client.SetWriteDeadline(time.Time{})
 }
 
 // relay transfers data without prematurely closing the opposite direction.

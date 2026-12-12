@@ -3,10 +3,12 @@ package httpproxy
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +80,76 @@ func TestHandleRequestCanceledContext(t *testing.T) {
 	if response.Code != http.StatusBadGateway {
 		t.Errorf("status = %d, want %d",
 			response.Code, http.StatusBadGateway)
+	}
+}
+
+func TestWriteConnectionResponseTimeout(t *testing.T) {
+	client, peer := net.Pipe()
+	defer client.Close()
+	defer peer.Close()
+
+	writer := bufio.NewWriter(client)
+	done := make(chan error, 1)
+
+	go func() {
+		done <- writeConnectionResponse(
+			client,
+			writer,
+			20*time.Millisecond,
+		)
+	}()
+
+	select {
+	case err := <-done:
+		if !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("expected deadline error, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("write did not complete")
+	}
+}
+
+func TestWriteConnectionResponse(t *testing.T) {
+	client, peer := net.Pipe()
+	defer client.Close()
+	defer peer.Close()
+
+	if err := peer.SetReadDeadline(
+		time.Now().Add(5 * time.Second),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	const want = "HTTP/1.1 200 Connection Established\r\n\r\n"
+
+	writer := bufio.NewWriter(client)
+	done := make(chan error, 1)
+
+	go func() {
+		done <- writeConnectionResponse(
+			client,
+			writer,
+			5*time.Second,
+		)
+	}()
+
+	data := make([]byte, len(want))
+
+	if _, err := io.ReadFull(peer, data); err != nil {
+		t.Fatal(err)
+	}
+
+	if string(data) != want {
+		t.Fatalf("response = %q, want %q", data, want)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("write did not complete")
 	}
 }
 
