@@ -93,7 +93,11 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 		destination = net.JoinHostPort(addresses[0].String(), port)
 	}
 
-	upstream, err := net.DialTimeout("tcp", destination, 5*time.Second)
+	dialer := net.Dialer{
+		Timeout: 5 * time.Second,
+	}
+
+	upstream, err := dialer.DialContext(r.Context(), "tcp", destination)
 	if err != nil {
 		log.Print("Connection failed")
 		http.Error(w, "Connection failed", http.StatusBadGateway)

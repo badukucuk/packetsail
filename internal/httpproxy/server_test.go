@@ -1,6 +1,8 @@
 package httpproxy
 
 import (
+	"bufio"
+	"context"
 	"io"
 	"net"
 	"net/http"
@@ -9,6 +11,14 @@ import (
 	"testing"
 	"time"
 )
+
+type hijackableRecorder struct {
+	*httptest.ResponseRecorder
+}
+
+func (r *hijackableRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return nil, nil, http.ErrNotSupported
+}
 
 func TestHandleRequest(t *testing.T) {
 	tests := []struct {
@@ -42,6 +52,32 @@ func TestHandleRequest(t *testing.T) {
 				t.Errorf("status = %d, want %d", response.Code, tt.want)
 			}
 		})
+	}
+}
+
+func TestHandleRequestCanceledContext(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	request := httptest.NewRequest(http.MethodConnect, "/", nil)
+	request.Host = listener.Addr().String()
+	request = request.WithContext(ctx)
+
+	response := &hijackableRecorder{
+		ResponseRecorder: httptest.NewRecorder(),
+	}
+
+	handleRequest(response, request, nil)
+
+	if response.Code != http.StatusBadGateway {
+		t.Errorf("status = %d, want %d",
+			response.Code, http.StatusBadGateway)
 	}
 }
 
