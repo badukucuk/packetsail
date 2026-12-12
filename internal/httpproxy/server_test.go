@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 )
 
@@ -205,6 +206,44 @@ func TestRelayHalfClose(t *testing.T) {
 
 	if string(response) != "response" {
 		t.Fatalf("response = %q, want %q", response, "response")
+	}
+}
+
+func TestRelayClosesConnectionsOnError(t *testing.T) {
+	dst, dstRemote := net.Pipe()
+	defer dst.Close()
+	defer dstRemote.Close()
+
+	peer, peerRemote := net.Pipe()
+	defer peer.Close()
+	defer peerRemote.Close()
+
+	connections := []struct {
+		name string
+		conn net.Conn
+	}{
+		{"destination", dstRemote},
+		{"peer", peerRemote},
+	}
+
+	for _, tt := range connections {
+		if err := tt.conn.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	reader := iotest.ErrReader(errors.New("read failed"))
+
+	relay(dst, reader, peer)
+
+	for _, tt := range connections {
+		t.Run(tt.name, func(t *testing.T) {
+			buffer := make([]byte, 1)
+
+			if _, err := tt.conn.Read(buffer); !errors.Is(err, io.EOF) {
+				t.Fatalf("expected EOF, got %v", err)
+			}
+		})
 	}
 }
 
