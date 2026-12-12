@@ -99,3 +99,66 @@ func TestRelayHalfClose(t *testing.T) {
 		t.Fatalf("response = %q, want %q", response, "response")
 	}
 }
+
+func TestLimitConcurrentRequests(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{}, 1)
+
+	t.Cleanup(func() {
+		close(release)
+	})
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/hold" {
+			close(started)
+			<-release
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	limited := limitConcurrentRequests(handler, 1)
+
+	sendRequest := func(path string) <-chan int {
+		done := make(chan int, 1)
+
+		go func() {
+			request := httptest.NewRequest(http.MethodGet, path, nil)
+			response := httptest.NewRecorder()
+
+			limited.ServeHTTP(response, request)
+
+			done <- response.Code
+		}()
+
+		return done
+	}
+
+	expectStatus := func(done <-chan int, want int) {
+		t.Helper()
+
+		select {
+		case status := <-done:
+			if status != want {
+				t.Fatalf("status = %d, want %d", status, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("request did not complete")
+		}
+	}
+
+	first := sendRequest("/hold")
+
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler did not start")
+	}
+
+	expectStatus(sendRequest("/"), http.StatusServiceUnavailable)
+
+	release <- struct{}{}
+
+	expectStatus(first, http.StatusNoContent)
+	expectStatus(sendRequest("/"), http.StatusNoContent)
+}

@@ -15,11 +15,15 @@ import (
 
 // ListenAndServe starts a local HTTP proxy server.
 func ListenAndServe(address string, resolver *dns.Resolver) error {
+	const maxConcurrentRequests = 64
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleRequest(w, r, resolver)
+	})
+
 	server := &http.Server{
-		Addr: address,
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			handleRequest(w, r, resolver)
-		}),
+		Addr:              address,
+		Handler:           limitConcurrentRequests(handler, maxConcurrentRequests),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -31,6 +35,24 @@ func ListenAndServe(address string, resolver *dns.Resolver) error {
 	log.Printf("HTTP proxy listening on %s", listener.Addr())
 
 	return server.Serve(listener)
+}
+
+func limitConcurrentRequests(next http.Handler, limit int) http.Handler {
+	slots := make(chan struct{}, limit)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case slots <- struct{}{}:
+			defer func() {
+				<-slots
+			}()
+		default:
+			http.Error(w, "Too many active requests", http.StatusServiceUnavailable)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolver) {
