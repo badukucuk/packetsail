@@ -130,3 +130,43 @@ func TestSplitRecordInvalidInput(t *testing.T) {
 		})
 	}
 }
+
+func TestWireReaderRead(t *testing.T) {
+	tests := []struct {
+		name       string
+		size       int
+		want       []byte
+		wantOffset int
+		wantErr    bool
+	}{
+		{"one byte", 1, []byte{20}, 2, false},
+		{"exact remaining", 2, []byte{20, 30}, 3, false},
+		{"zero size", 0, nil, 1, false},
+		{"negative size", -1, nil, 1, true},
+		{"beyond remaining", 3, nil, 1, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := wireReader{
+				data:   []byte{10, 20, 30},
+				offset: 1,
+			}
+
+			got, err := reader.read(tt.size)
+
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if !bytes.Equal(got, tt.want) {
+				t.Errorf("data = %v, want %v", got, tt.want)
+			}
+
+			if reader.offset != tt.wantOffset {
+				t.Errorf("offset = %d, want %d",
+					reader.offset, tt.wantOffset)
+			}
+		})
+	}
+}
