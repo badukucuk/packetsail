@@ -2,6 +2,9 @@ package httpproxy
 
 import (
 	"bufio"
+	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -14,18 +17,12 @@ import (
 	"github.com/badukucuk/packetsail/internal/tlsfrag"
 )
 
-// ListenAndServe starts a local HTTP proxy server.
-func ListenAndServe(address string, resolver *dns.Resolver) error {
-	const maxConcurrentRequests = 64
+// ListenAndServe runs a local HTTP proxy server until the context is canceled.
+func ListenAndServe(ctx context.Context, address string, resolver *dns.Resolver) error {
+	const shutdownTimeout = 5 * time.Second
 
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		handleRequest(w, r, resolver)
-	})
-
-	server := &http.Server{
-		Addr:              address,
-		Handler:           limitConcurrentRequests(handler, maxConcurrentRequests),
-		ReadHeaderTimeout: 10 * time.Second,
+	if ctx.Err() != nil {
+		return nil
 	}
 
 	listener, err := net.Listen("tcp", address)
@@ -33,9 +30,108 @@ func ListenAndServe(address string, resolver *dns.Resolver) error {
 		return err
 	}
 
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleRequest(w, r, resolver)
+	})
+
+	return serve(ctx, listener, handler, shutdownTimeout)
+}
+
+func serve(ctx context.Context, listener net.Listener, next http.Handler, shutdownTimeout time.Duration) error {
+	const maxConcurrentRequests = 64
+
+	serverCtx, cancelServer := context.WithCancel(ctx)
+	defer cancelServer()
+
+	var admissionMu sync.Mutex
+	var activeHandlers sync.WaitGroup
+
+	limitedHandler := limitConcurrentRequests(next, maxConcurrentRequests)
+
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		admissionMu.Lock()
+
+		if serverCtx.Err() != nil {
+			admissionMu.Unlock()
+			http.Error(w, "Proxy is shutting down", http.StatusServiceUnavailable)
+			return
+		}
+
+		activeHandlers.Add(1)
+		admissionMu.Unlock()
+
+		defer activeHandlers.Done()
+
+		limitedHandler.ServeHTTP(w, r)
+	})
+
+	server := &http.Server{
+		Addr:              listener.Addr().String(),
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext: func(net.Listener) context.Context {
+			return serverCtx
+		},
+	}
+
 	log.Printf("HTTP proxy listening on %s", listener.Addr())
 
-	return server.Serve(listener)
+	serveDone := make(chan error, 1)
+
+	go func() {
+		serveDone <- server.Serve(listener)
+	}()
+
+	var serveErr error
+
+	select {
+	case serveErr = <-serveDone:
+	case <-ctx.Done():
+	}
+
+	log.Print("HTTP proxy shutting down")
+
+	shutdownCtx, cancel := context.WithTimeout(
+		context.Background(),
+		shutdownTimeout,
+	)
+	defer cancel()
+
+	// Prevent new handler registrations before waiting for active handlers.
+	admissionMu.Lock()
+	cancelServer()
+	admissionMu.Unlock()
+
+	shutdownErr := server.Shutdown(shutdownCtx)
+	if shutdownErr != nil {
+		shutdownErr = errors.Join(shutdownErr, server.Close())
+	}
+
+	if serveErr == nil {
+		serveErr = <-serveDone
+	}
+
+	if errors.Is(serveErr, http.ErrServerClosed) {
+		serveErr = nil
+	}
+
+	handlersDone := make(chan struct{})
+
+	go func() {
+		activeHandlers.Wait()
+		close(handlersDone)
+	}()
+
+	select {
+	case <-handlersDone:
+	case <-shutdownCtx.Done():
+		shutdownErr = errors.Join(
+			shutdownErr,
+			fmt.Errorf("waiting for active handlers: %w", shutdownCtx.Err()),
+		)
+	}
+
+	return errors.Join(serveErr, shutdownErr)
 }
 
 func limitConcurrentRequests(next http.Handler, limit int) http.Handler {
@@ -112,6 +208,21 @@ func handleRequest(w http.ResponseWriter, r *http.Request, resolver *dns.Resolve
 		return
 	}
 	defer client.Close()
+
+	cleanupDone := make(chan struct{})
+
+	stopCleanup := context.AfterFunc(r.Context(), func() {
+		defer close(cleanupDone)
+
+		client.Close()
+		upstream.Close()
+	})
+
+	defer func() {
+		if !stopCleanup() {
+			<-cleanupDone
+		}
+	}()
 
 	if err := writeConnectionResponse(client, buffered.Writer, 10*time.Second); err != nil {
 		return
