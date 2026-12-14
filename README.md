@@ -9,6 +9,7 @@ PacketSail is an open-source DPI circumvention tool written in Go, currently und
 - TCP half-close support
 - DNS over HTTPS (DoH) with IPv4 resolution
 - TLS ClientHello fragmentation
+- Graceful shutdown with active connection cleanup
 
 ## Security and Resource Management
 
@@ -18,6 +19,17 @@ PacketSail is an open-source DPI circumvention tool written in Go, currently und
 - Bounded DNS response processing and validation
 - Concurrent request limiting
 - Connection establishment and initial I/O timeouts
+
+## Shutdown Behavior
+
+PacketSail initiates a controlled shutdown when it receives SIGINT or SIGTERM.
+
+- New proxy requests are no longer admitted once shutdown is initiated.
+- Active DNS lookups and connection attempts are canceled.
+- Active CONNECT tunnels are closed.
+- The HTTP server and active handlers share a five-second shutdown budget.
+
+Active network transfers may be interrupted during shutdown. Forced process termination may bypass application-level cleanup.
 
 ## License
 
