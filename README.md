@@ -11,6 +11,13 @@ PacketSail is an open-source DPI circumvention tool written in Go, currently und
 - TLS ClientHello fragmentation
 - Graceful shutdown with active connection cleanup
 
+## Platform Support
+
+PacketSail has been tested on the following platforms:
+
+- macOS (ARM64)
+- Windows 11 (AMD64)
+
 ## Security and Resource Management
 
 - Loopback-only proxy access
@@ -22,7 +29,7 @@ PacketSail is an open-source DPI circumvention tool written in Go, currently und
 
 ## Shutdown Behavior
 
-PacketSail initiates a controlled shutdown when it receives SIGINT or SIGTERM.
+On macOS, PacketSail initiates a controlled shutdown when it receives SIGINT or SIGTERM. On Windows, pressing Ctrl+C initiates a controlled shutdown.
 
 - New proxy requests are no longer admitted once shutdown is initiated.
 - Active DNS lookups and connection attempts are canceled.
