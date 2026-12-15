@@ -1,5 +1,7 @@
 # PacketSail
 
+[![CI](https://github.com/badukucuk/packetsail/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badukucuk/packetsail/actions/workflows/ci.yml)
+
 PacketSail is an open-source DPI circumvention tool written in Go, currently under active development.
 
 ## Features
@@ -17,6 +19,8 @@ PacketSail has been tested on the following platforms:
 
 - macOS (ARM64)
 - Windows 11 (AMD64)
+
+Continuous integration verifies builds, tests, static analysis, and race detection on macOS 15 (ARM64) and Windows Server 2025 (AMD64).
 
 ## Security and Resource Management
 
