@@ -1,0 +1,220 @@
+package tlsrelay
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/badukucuk/packetsail/internal/doh"
+	"github.com/badukucuk/packetsail/internal/tls"
+)
+
+// Serve accepts local TCP connections until the context is canceled.
+func Serve(ctx context.Context, listener net.Listener) error {
+	ctx, cancel := context.WithCancel(ctx)
+
+	var workers sync.WaitGroup
+
+	stop := context.AfterFunc(ctx, func() {
+		listener.Close()
+	})
+
+	defer func() {
+		cancel()
+		listener.Close()
+		stop()
+		workers.Wait()
+	}()
+
+	resolver := doh.NewResolver()
+
+	for {
+		client, err := listener.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+
+		workers.Go(func() {
+			if err := handleConnection(ctx, client, resolver); err != nil &&
+				ctx.Err() == nil {
+				log.Printf("relay: %v", err)
+			}
+		})
+	}
+}
+
+func handleConnection(
+	ctx context.Context,
+	client net.Conn,
+	resolver *doh.Resolver,
+) error {
+	defer client.Close()
+
+	stopClient := context.AfterFunc(ctx, func() {
+		client.Close()
+	})
+	defer stopClient()
+
+	// Limit the time spent waiting for the initial ClientHello.
+	if err := client.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return err
+	}
+
+	name, records, err := tls.ReadSplitClientHello(client)
+	if err != nil {
+		return err
+	}
+
+	if err := client.SetReadDeadline(time.Time{}); err != nil {
+		return err
+	}
+
+	name = strings.ToLower(name)
+
+	if !isAllowedHost(name) {
+		return fmt.Errorf("unsupported hostname: %q", name)
+	}
+
+	upstream, err := dialUpstream(ctx, resolver, name)
+	if err != nil {
+		return err
+	}
+	defer upstream.Close()
+
+	stopUpstream := context.AfterFunc(ctx, func() {
+		upstream.Close()
+	})
+	defer stopUpstream()
+
+	// Forward each TLS record using a separate TCP write.
+	if err := upstream.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		return err
+	}
+
+	for _, record := range records {
+		n, err := upstream.Write(record)
+		if err != nil {
+			return err
+		}
+		if n != len(record) {
+			return io.ErrShortWrite
+		}
+	}
+
+	if err := upstream.SetWriteDeadline(time.Time{}); err != nil {
+		return err
+	}
+
+	return forward(client, upstream)
+}
+
+// isAllowedHost restricts the relay to Discord-related domains.
+func isAllowedHost(name string) bool {
+	domains := []string{
+		"discord.com",
+		"discord.gg",
+		"discord.media",
+		"discordapp.com",
+		"discordapp.net",
+		"discordcdn.com",
+		"discordapp.gg",
+	}
+
+	for _, domain := range domains {
+		if name == domain || strings.HasSuffix(name, "."+domain) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func dialUpstream(
+	ctx context.Context,
+	resolver *doh.Resolver,
+	name string,
+) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	dialer := net.Dialer{
+		Timeout: 5 * time.Second,
+	}
+
+	var lastErr error
+
+	// Prefer IPv4 and fall back to IPv6 when necessary.
+	for _, recordType := range []int{doh.TypeA, doh.TypeAAAA} {
+		addresses, err := resolver.Lookup(ctx, name, recordType)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		for _, address := range addresses {
+			target := net.JoinHostPort(address.String(), "443")
+
+			conn, err := dialer.DialContext(ctx, "tcp", target)
+			if err == nil {
+				return conn, nil
+			}
+
+			lastErr = err
+		}
+	}
+
+	if lastErr != nil {
+		return nil, fmt.Errorf("connect to %s: %w", name, lastErr)
+	}
+
+	return nil, fmt.Errorf("no IP addresses found for %s", name)
+}
+
+// forward copies encrypted traffic in both directions.
+func forward(client, upstream net.Conn) error {
+	results := make(chan error, 2)
+
+	go func() {
+		results <- copyStream(upstream, client)
+	}()
+
+	go func() {
+		results <- copyStream(client, upstream)
+	}()
+
+	firstErr := <-results
+
+	if firstErr != nil {
+		client.Close()
+		upstream.Close()
+	}
+
+	secondErr := <-results
+
+	if firstErr != nil {
+		return firstErr
+	}
+
+	return secondErr
+}
+
+func copyStream(dst, src net.Conn) error {
+	if _, err := io.Copy(dst, src); err != nil {
+		return err
+	}
+
+	// Preserve TCP half-close behavior when one direction reaches EOF.
+	if tcp, ok := dst.(*net.TCPConn); ok {
+		return tcp.CloseWrite()
+	}
+
+	return nil
+}
