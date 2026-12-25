@@ -44,7 +44,13 @@ Windows DNS redirection handles unencrypted UDP DNS queries. DNS-over-HTTPS, TCP
 
 ### Testing
 
+    go vet ./...
+    go build ./...
     go test ./...
+
+GitHub Actions runs these checks on Windows (x64) and macOS (ARM64) for pushes to `main` and pull requests targeting `main`.
+
+Live traffic redirection requires manual platform testing.
 
 ## Dependencies
 
