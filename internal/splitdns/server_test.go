@@ -40,7 +40,7 @@ func TestBuildResponse(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		data, err = buildResponse(data)
+		data, _, err = buildResponse(data)
 		if err != nil {
 			t.Fatal(err)
 		}
