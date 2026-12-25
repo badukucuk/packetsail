@@ -5,3 +5,14 @@ PacketSail is an open-source network tool designed to provide lightweight Discor
 ## Status
 
 PacketSail is in early development.
+
+## Features
+
+- DNS-over-HTTPS resolution using Google Public DNS.
+- IPv4 and IPv6 address resolution.
+
+## Development
+
+Run the tests with:
+
+    go test ./...
