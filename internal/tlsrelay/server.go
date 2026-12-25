@@ -1,6 +1,7 @@
 package tlsrelay
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -94,17 +95,21 @@ func handleConnection(
 	})
 	defer stopUpstream()
 
-	// Forward each TLS record using a separate TCP write.
+	// Limit the time spent forwarding the initial ClientHello.
 	if err := upstream.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return err
 	}
 
-	for _, record := range records {
-		n, err := upstream.Write(record)
+	// Join the fragmented TLS records into a single byte stream.
+	fragmented := bytes.Join(records, nil)
+
+	// Split TCP writes after the first two bytes of the TLS header.
+	for _, chunk := range [][]byte{fragmented[:2], fragmented[2:]} {
+		n, err := upstream.Write(chunk)
 		if err != nil {
 			return err
 		}
-		if n != len(record) {
+		if n != len(chunk) {
 			return io.ErrShortWrite
 		}
 	}

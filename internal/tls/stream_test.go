@@ -37,6 +37,12 @@ func TestReadSplitClientHello(t *testing.T) {
 		t.Fatalf("expected 3 records, got %d", len(records))
 	}
 
+	split := len(records[0]) + len(records[1]) - 2*recordHeaderSize
+
+	if split != len(hello)-len(name)+1 {
+		t.Fatal("incorrect SNI split position")
+	}
+
 	// Verify that the original handshake content remains unchanged.
 	var reconstructed []byte
 	for _, record := range records {

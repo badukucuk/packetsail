@@ -71,8 +71,8 @@ func ReadSplitClientHello(r io.Reader) (string, [][]byte, error) {
 		return "", nil, err
 	}
 
-	// Locate the midpoint of the SNI hostname in the original records.
-	split := offset + len(name)/2
+	// Split immediately after the first byte of the SNI hostname.
+	split := offset + 1
 
 	for i, record := range records {
 		length := len(record) - recordHeaderSize
