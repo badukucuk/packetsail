@@ -10,6 +10,7 @@ PacketSail is in early development.
 
 - DNS-over-HTTPS resolution using Google Public DNS.
 - IPv4 and IPv6 address resolution.
+- TLS ClientHello parsing and SNI extraction.
 
 ## Development
 
