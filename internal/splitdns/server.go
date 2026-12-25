@@ -37,7 +37,7 @@ func Serve(ctx context.Context, conn net.PacketConn) error {
 			return err
 		}
 
-		response, err := buildResponse(buffer[:n])
+		response, _, err := buildResponse(buffer[:n])
 		if err != nil {
 			continue
 		}
@@ -50,16 +50,16 @@ func Serve(ctx context.Context, conn net.PacketConn) error {
 	}
 }
 
-func buildResponse(data []byte) ([]byte, error) {
+func buildResponse(data []byte) ([]byte, bool, error) {
 	var request dnsmessage.Message
 
 	if err := request.Unpack(data); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	if request.Response || request.OpCode != 0 ||
 		len(request.Questions) != 1 {
-		return nil, errors.New("invalid DNS query")
+		return nil, false, errors.New("invalid DNS query")
 	}
 
 	question := request.Questions[0]
@@ -73,10 +73,14 @@ func buildResponse(data []byte) ([]byte, error) {
 		Questions: request.Questions,
 	}
 
-	if question.Class != dnsmessage.ClassINET ||
-		!isTargetDomain(question.Name.String()) {
+	target := question.Class == dnsmessage.ClassINET &&
+		isTargetDomain(question.Name.String())
+
+	if !target {
 		response.RCode = dnsmessage.RCodeRefused
-		return response.Pack()
+
+		packed, err := response.Pack()
+		return packed, false, err
 	}
 
 	// Redirect IPv4 connections to the local TLS relay.
@@ -99,7 +103,8 @@ func buildResponse(data []byte) ([]byte, error) {
 		}
 	}
 
-	return response.Pack()
+	packed, err := response.Pack()
+	return packed, true, err
 }
 
 func isTargetDomain(name string) bool {

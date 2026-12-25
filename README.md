@@ -4,7 +4,7 @@ PacketSail is an open-source network tool designed to provide lightweight Discor
 
 ## Status
 
-PacketSail is in early development. Automatic traffic redirection is currently implemented on macOS.
+PacketSail is in early development. Automatic traffic redirection is implemented on macOS and Windows (x64).
 
 ## Features
 
@@ -14,6 +14,7 @@ PacketSail is in early development. Automatic traffic redirection is currently i
 - TLS handshake record and TCP write splitting.
 - Local TLS relay for Discord traffic.
 - Temporary domain-specific DNS routing on macOS.
+- WinDivert-based DNS redirection on Windows.
 
 ## Development
 
@@ -26,9 +27,20 @@ Requires Go, Xcode Command Line Tools, and administrator privileges.
 
 ### Windows
 
-The standalone TLS relay is available. Automatic traffic redirection is not implemented yet.
+Requires Windows x64, Go, administrator privileges, and [WinDivert 2.2.2](https://github.com/basil00/WinDivert/releases/tag/v2.2.2).
 
-    go run ./cmd/packetsail
+    New-Item -ItemType Directory -Path "$env:TEMP\PacketSail" -Force
+    go build -o "$env:TEMP\PacketSail\packetsail.exe" ./cmd/packetsail
+
+Place the x64 `WinDivert.dll` and `WinDivert64.sys` files in the same directory as `packetsail.exe`.
+
+Run from an elevated PowerShell session:
+
+    & "$env:TEMP\PacketSail\packetsail.exe"
+
+WinDivert may be flagged by security software. Obtain it from the official release page and verify any security alerts before proceeding.
+
+Windows DNS redirection handles unencrypted UDP DNS queries. DNS-over-HTTPS, TCP DNS, and loopback DNS queries are not redirected.
 
 ### Testing
 
@@ -37,3 +49,5 @@ The standalone TLS relay is available. Automatic traffic redirection is not impl
 ## Dependencies
 
 - [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) — DNS message parsing and encoding (BSD-3-Clause).
+- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) — Windows API access (BSD-3-Clause).
+- [WinDivert](https://github.com/basil00/WinDivert) — Windows packet interception (LGPL-3.0).

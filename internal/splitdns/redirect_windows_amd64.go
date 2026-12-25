@@ -1,0 +1,96 @@
+package splitdns
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sync"
+)
+
+// Outbound flag in the WINDIVERT_ADDRESS structure.
+const outboundFlag uint32 = 1 << 17
+
+// ServeWinDivert redirects targeted DNS queries until the context is canceled.
+func ServeWinDivert(ctx context.Context) error {
+	divert, err := openWinDivert()
+	if err != nil {
+		return err
+	}
+
+	var closeOnce sync.Once
+
+	closeHandle := func() {
+		closeOnce.Do(func() {
+			if err := divert.close(); err != nil {
+				log.Printf("close WinDivert: %v", err)
+			}
+		})
+	}
+
+	shutdownDone := make(chan struct{})
+
+	stop := context.AfterFunc(ctx, func() {
+		defer close(shutdownDone)
+
+		// Stop capturing new packets while allowing queued packets to drain.
+		if err := divert.shutdownReceive(); err != nil {
+			log.Printf("shutdown WinDivert: %v", err)
+			closeHandle()
+		}
+	})
+
+	defer func() {
+		if !stop() {
+			<-shutdownDone
+		}
+
+		closeHandle()
+	}()
+
+	log.Println("WinDivert DNS redirection enabled")
+
+	// Allow enough space for a complete IPv6 packet.
+	buffer := make([]byte, 40+65535)
+
+	for {
+		var address divertAddress
+
+		n, err := divert.receive(buffer, &address)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("receive DNS packet: %w", err)
+		}
+
+		packet := buffer[:n]
+
+		if ctx.Err() == nil {
+			if reply := buildPacketResponse(packet); reply != nil {
+				replyAddress := address
+
+				// Inject DNS replies as inbound packets.
+				replyAddress.flags &^= outboundFlag
+
+				err := divert.calculateChecksums(reply, &replyAddress)
+				if err == nil {
+					err = divert.sendPacket(reply, &replyAddress)
+				}
+
+				if err == nil {
+					continue
+				}
+
+				log.Printf("DNS redirect: %v", err)
+			}
+		}
+
+		// Forward unrelated or unhandled queries without modification.
+		if err := divert.sendPacket(packet, &address); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("forward DNS packet: %w", err)
+		}
+	}
+}
