@@ -1,0 +1,22 @@
+//go:build !darwin
+
+package main
+
+import (
+	"context"
+	"log"
+	"net"
+
+	"github.com/badukucuk/packetsail/internal/tlsrelay"
+)
+
+func run(ctx context.Context) error {
+	listener, err := net.Listen("tcp4", "127.0.0.1:9878")
+	if err != nil {
+		return err
+	}
+
+	log.Printf("PacketSail listening on %s", listener.Addr())
+
+	return tlsrelay.Serve(ctx, listener)
+}
