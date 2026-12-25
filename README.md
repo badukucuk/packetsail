@@ -4,7 +4,10 @@ PacketSail is an open-source network tool designed to provide lightweight Discor
 
 ## Status
 
-PacketSail is in early development. Automatic traffic redirection is implemented on macOS and Windows (x64).
+PacketSail is in early development and has been tested on:
+
+- macOS (Apple silicon).
+- Windows 11 (x64).
 
 ## Features
 
@@ -15,6 +18,28 @@ PacketSail is in early development. Automatic traffic redirection is implemented
 - Local TLS relay for Discord traffic.
 - Temporary domain-specific DNS routing on macOS.
 - WinDivert-based DNS redirection on Windows.
+
+## Usage
+
+Download and extract the archive for your platform from the [Releases](https://github.com/badukucuk/packetsail/releases) page.
+
+Press `Ctrl+C` to stop PacketSail.
+
+### macOS
+
+Open a terminal in the extracted directory and run:
+
+    sudo ./packetsail
+
+### Windows
+
+Open an elevated PowerShell session in the extracted directory and run:
+
+    .\packetsail.exe
+
+Keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as the executable.
+
+If security software flags any files, review the detection before proceeding.
 
 ## Development
 
@@ -57,3 +82,13 @@ Live traffic redirection requires manual platform testing.
 - [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) — DNS message parsing and encoding (BSD-3-Clause).
 - [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) — Windows API access (BSD-3-Clause).
 - [WinDivert](https://github.com/basil00/WinDivert) — Windows packet interception (LGPL-3.0).
+
+## License
+
+PacketSail is licensed under the [MIT License](LICENSE).
+
+## Project Purpose
+
+PacketSail was developed as an educational and research project to explore network protocols, traffic handling, and platform-specific networking APIs.
+
+Users are responsible for ensuring that their use complies with applicable laws and regulations.
