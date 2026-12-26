@@ -17,6 +17,7 @@ func TestBuildResponse(t *testing.T) {
 		{"updates.discord.com.", dnsmessage.TypeA, dnsmessage.RCodeSuccess, 1},
 		{"discord.com.", dnsmessage.TypeAAAA, dnsmessage.RCodeSuccess, 0},
 		{"example.com.", dnsmessage.TypeA, dnsmessage.RCodeRefused, 0},
+		{"cdn.discordapp.com.", dnsmessage.TypeA, dnsmessage.RCodeSuccess, 1},
 	}
 
 	for _, tt := range tests {

@@ -12,6 +12,7 @@ import (
 // Domains handled by the supplemental DNS resolver.
 var domains = []string{
 	"discord.com",
+	"cdn.discordapp.com",
 	"dl.discordapp.net",
 	"dl2.discordapp.net",
 	"gateway.discord.gg",
