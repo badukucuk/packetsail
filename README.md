@@ -87,6 +87,8 @@ Live traffic redirection requires manual platform testing.
 
 PacketSail is licensed under the [MIT License](LICENSE).
 
+Binary releases include the applicable third-party license texts. Windows releases bundle WinDivert under the LGPLv3 license, with its corresponding source archive provided alongside the release.
+
 ## Project Purpose
 
 PacketSail was developed as an educational and research project to explore network protocols, traffic handling, and platform-specific networking APIs.
