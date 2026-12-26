@@ -4,7 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os/exec"
+	"path/filepath"
 	"sync"
+	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 // Outbound flag in the WINDIVERT_ADDRESS structure.
@@ -48,6 +53,27 @@ func ServeWinDivert(ctx context.Context) error {
 	}()
 
 	log.Println("WinDivert DNS redirection enabled")
+
+	// Flush stale DNS entries without blocking packet forwarding.
+	flushCtx, cancelFlush := context.WithCancel(ctx)
+
+	var flush sync.WaitGroup
+
+	flush.Go(func() {
+		if err := flushDNSCache(flushCtx); err != nil {
+			if flushCtx.Err() == nil {
+				log.Printf("flush DNS cache: %v", err)
+			}
+			return
+		}
+
+		log.Println("Windows DNS cache cleared")
+	})
+
+	defer func() {
+		cancelFlush()
+		flush.Wait()
+	}()
 
 	// Allow enough space for a complete IPv6 packet.
 	buffer := make([]byte, 40+65535)
@@ -93,4 +119,21 @@ func ServeWinDivert(ctx context.Context) error {
 			return fmt.Errorf("forward DNS packet: %w", err)
 		}
 	}
+}
+
+// flushDNSCache removes stale Windows DNS client cache entries.
+func flushDNSCache(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	systemDir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return err
+	}
+
+	return exec.CommandContext(
+		ctx,
+		filepath.Join(systemDir, "ipconfig.exe"),
+		"/flushdns",
+	).Run()
 }

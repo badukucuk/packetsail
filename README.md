@@ -67,6 +67,8 @@ WinDivert may be flagged by security software. Obtain it from the official relea
 
 Windows DNS redirection handles unencrypted UDP DNS queries. DNS-over-HTTPS, TCP DNS, and loopback DNS queries are not redirected.
 
+PacketSail clears the Windows DNS client cache once at startup to avoid stale DNS results.
+
 ### Testing
 
     go vet ./...
