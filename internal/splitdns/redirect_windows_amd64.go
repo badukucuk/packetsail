@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -135,9 +136,16 @@ func flushDNSCache(ctx context.Context) error {
 		return err
 	}
 
-	return exec.CommandContext(
+	cmd := exec.CommandContext(
 		ctx,
 		filepath.Join(systemDir, "ipconfig.exe"),
 		"/flushdns",
-	).Run()
+	)
+
+	// Prevent ipconfig from opening a console window in tray mode.
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CreationFlags: windows.CREATE_NO_WINDOW,
+	}
+
+	return cmd.Run()
 }
