@@ -10,13 +10,15 @@ import (
 	"github.com/badukucuk/packetsail/internal/tlsrelay"
 )
 
-func run(ctx context.Context) error {
+func run(ctx context.Context, onReady func()) error {
 	listener, err := net.Listen("tcp4", "127.0.0.1:9878")
 	if err != nil {
 		return err
 	}
 
 	log.Printf("PacketSail listening on %s", listener.Addr())
+
+	onReady()
 
 	return tlsrelay.Serve(ctx, listener)
 }

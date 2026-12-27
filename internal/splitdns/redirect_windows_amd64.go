@@ -16,7 +16,7 @@ import (
 const outboundFlag uint32 = 1 << 17
 
 // ServeWinDivert redirects targeted DNS queries until the context is canceled.
-func ServeWinDivert(ctx context.Context) error {
+func ServeWinDivert(ctx context.Context, onReady func()) error {
 	divert, err := openWinDivert()
 	if err != nil {
 		return err
@@ -64,10 +64,14 @@ func ServeWinDivert(ctx context.Context) error {
 			if flushCtx.Err() == nil {
 				log.Printf("flush DNS cache: %v", err)
 			}
-			return
+		} else {
+			log.Println("Windows DNS cache cleared")
 		}
 
-		log.Println("Windows DNS cache cleared")
+		// Report readiness after the DNS cache flush attempt completes.
+		if flushCtx.Err() == nil {
+			onReady()
+		}
 	})
 
 	defer func() {
