@@ -30,7 +30,7 @@ Open `PacketSail.app` and select Start from the menu bar. Administrator privileg
 
 ### Windows
 
-Run `packetsail.exe` as administrator and select Start from the system tray.
+Open `packetsail.exe`, approve the administrator permission prompt, and select Start from the system tray.
 
 Keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as the executable.
 
@@ -41,6 +41,8 @@ If security software flags any files, review the detection before proceeding.
 ### Command-line mode
 
 PacketSail also supports running without the tray interface using the `--cli` flag.
+
+On Windows, command-line mode requires a console build without the `-H=windowsgui` linker flag.
 
 Press `Ctrl+C` to stop PacketSail in command-line mode.
 
@@ -67,7 +69,7 @@ Requires Go, Xcode Command Line Tools, and administrator privileges.
 Requires Windows x64, Go, administrator privileges, and [WinDivert 2.2.2](https://github.com/basil00/WinDivert/releases/tag/v2.2.2).
 
     New-Item -ItemType Directory -Path "$env:TEMP\PacketSail" -Force
-    go build -o "$env:TEMP\PacketSail\packetsail.exe" ./cmd/packetsail
+    go build -ldflags="-H=windowsgui" -o "$env:TEMP\PacketSail\packetsail.exe" ./cmd/packetsail
 
 Place the x64 `WinDivert.dll` and `WinDivert64.sys` files in the same directory as `packetsail.exe`.
 
@@ -80,6 +82,12 @@ WinDivert may be flagged by security software. Obtain it from the official relea
 Windows DNS redirection handles unencrypted UDP DNS queries. DNS-over-HTTPS, TCP DNS, and loopback DNS queries are not redirected.
 
 PacketSail clears the Windows DNS client cache once at startup to avoid stale DNS results.
+
+To regenerate the Windows application resources after changing the icon or manifest:
+
+```powershell
+go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico packaging/windows/app-icon.ico -manifest packaging/windows/app.manifest -o cmd/packetsail/rsrc_windows_amd64.syso
+```
 
 ### Testing
 
