@@ -39,6 +39,8 @@ Open an elevated PowerShell session in the extracted directory and run:
 
 Keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as the executable.
 
+WinDivert may remain loaded after PacketSail exits. If Windows prevents you from deleting or replacing the application files, restart your computer and try again before launching PacketSail.
+
 If security software flags any files, review the detection before proceeding.
 
 ## Development
