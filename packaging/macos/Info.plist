@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PacketSail</string>
+    <key>CFBundleDisplayName</key>
+    <string>PacketSail</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.badukucuk.packetsail</string>
+    <key>CFBundleExecutable</key>
+    <string>packetsail</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>CFBundleIconFile</key>
+    <string>app-icon.icns</string>
+</dict>
+</plist>

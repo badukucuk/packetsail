@@ -10,7 +10,7 @@ import (
 	"github.com/badukucuk/packetsail/internal/tlsrelay"
 )
 
-func run(ctx context.Context) error {
+func run(ctx context.Context, onReady func()) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -29,7 +29,7 @@ func run(ctx context.Context) error {
 	}()
 
 	go func() {
-		results <- splitdns.ServeWinDivert(ctx)
+		results <- splitdns.ServeWinDivert(ctx, onReady)
 	}()
 
 	// Stop both services if either service exits.

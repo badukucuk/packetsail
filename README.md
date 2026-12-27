@@ -18,24 +18,19 @@ PacketSail is in early development and has been tested on:
 - Local TLS relay for Discord traffic.
 - Temporary domain-specific DNS routing on macOS.
 - WinDivert-based DNS redirection on Windows.
+- Native system tray controls on Windows and macOS.
 
 ## Usage
 
 Download and extract the archive for your platform from the [Releases](https://github.com/badukucuk/packetsail/releases) page.
 
-Press `Ctrl+C` to stop PacketSail.
-
 ### macOS
 
-Open a terminal in the extracted directory and run:
-
-    sudo ./packetsail
+Open `PacketSail.app` and select Start from the menu bar. Administrator privileges are requested when starting the network services.
 
 ### Windows
 
-Open an elevated PowerShell session in the extracted directory and run:
-
-    .\packetsail.exe
+Run `packetsail.exe` as administrator and select Start from the system tray.
 
 Keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as the executable.
 
@@ -43,14 +38,29 @@ WinDivert may remain loaded after PacketSail exits. If Windows prevents you from
 
 If security software flags any files, review the detection before proceeding.
 
+### Command-line mode
+
+PacketSail also supports running without the tray interface using the `--cli` flag.
+
+Press `Ctrl+C` to stop PacketSail in command-line mode.
+
 ## Development
 
 ### macOS
 
 Requires Go, Xcode Command Line Tools, and administrator privileges.
 
-    go build -o "$TMPDIR/packetsail" ./cmd/packetsail
-    sudo "$TMPDIR/packetsail"
+    work=$(mktemp -d)
+    app="$work/PacketSail.app"
+
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+    CGO_ENABLED=1 go build -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
+
+    cp packaging/macos/Info.plist "$app/Contents/"
+    cp packaging/macos/app-icon.icns "$app/Contents/Resources/"
+
+    open "$app"
 
 ### Windows
 
@@ -79,12 +89,13 @@ PacketSail clears the Windows DNS client cache once at startup to avoid stale DN
 
 GitHub Actions runs these checks on Windows (x64) and macOS (ARM64) for pushes to `main` and pull requests targeting `main`.
 
-Live traffic redirection requires manual platform testing.
+Live traffic redirection and tray behavior require manual platform testing.
 
 ## Dependencies
 
 - [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) — DNS message parsing and encoding (BSD-3-Clause).
-- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) — Windows API access (BSD-3-Clause).
+- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) — Platform-specific system API access (BSD-3-Clause).
+- [fyne.io/systray](https://github.com/fyne-io/systray) — Native system tray interface (Apache-2.0).
 - [WinDivert](https://github.com/basil00/WinDivert) — Windows packet interception (LGPL-3.0).
 
 ## License
