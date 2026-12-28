@@ -107,6 +107,8 @@ import (
 	"fmt"
 	"strings"
 	"unsafe"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 // Register creates a temporary supplemental DNS configuration.
@@ -118,10 +120,7 @@ func Register(port int) (func(), error) {
 
 	store := C.register_dns(names, C.int(port), &status)
 	if store == nil {
-		return nil, fmt.Errorf(
-			"failed to register supplemental DNS (status: %d)",
-			int(status),
-		)
+		return nil, diagnostic.New(fmt.Sprintf("register supplemental DNS: status %d", int(status)))
 	}
 
 	return func() {

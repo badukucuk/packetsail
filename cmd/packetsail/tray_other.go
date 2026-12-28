@@ -4,9 +4,10 @@ package main
 
 import (
 	"context"
-	"errors"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 func runTray(ctx context.Context) error {
-	return errors.New("tray mode is not supported on this platform")
+	return diagnostic.New("tray mode is not supported on this platform")
 }

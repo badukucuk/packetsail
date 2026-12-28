@@ -2,9 +2,9 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"log"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"golang.org/x/sys/windows"
 )
 
@@ -24,7 +24,7 @@ func acquireTrayInstance() (func(), error) {
 		return nil, errTrayAlreadyRunning
 	}
 	if err != nil {
-		return nil, fmt.Errorf("lock tray instance: %w", err)
+		return nil, err
 	}
 
 	return func() {
@@ -36,7 +36,7 @@ func showTrayMessage(message string) {
 	title, _ := windows.UTF16PtrFromString("PacketSail")
 	text, err := windows.UTF16PtrFromString(message)
 	if err != nil {
-		log.Printf("tray message: %v", err)
+		log.Print(diagnostic.Wrap("tray message", err))
 		return
 	}
 
@@ -47,6 +47,6 @@ func showTrayMessage(message string) {
 		windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND,
 	)
 	if err != nil {
-		log.Printf("tray message: %v", err)
+		log.Print(diagnostic.Wrap("tray message", err))
 	}
 }

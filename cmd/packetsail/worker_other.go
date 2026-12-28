@@ -4,7 +4,8 @@ package main
 
 import (
 	"context"
-	"errors"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 func runTrayWorker(ctx context.Context, onReady func()) error {
@@ -16,5 +17,5 @@ func runPrivilegedWorker(
 	socket string,
 	userID int,
 ) error {
-	return errors.New("privileged worker is not supported on this platform")
+	return diagnostic.New("privileged worker is not supported on this platform")
 }

@@ -35,7 +35,6 @@ import "C"
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"unsafe"
@@ -73,7 +72,7 @@ func acquireTrayInstance() (func(), error) {
 		if errors.Is(err, unix.EWOULDBLOCK) {
 			return nil, errTrayAlreadyRunning
 		}
-		return nil, fmt.Errorf("lock tray instance: %w", err)
+		return nil, err
 	}
 
 	// Closing the file releases the lock. Keep the lock file itself.

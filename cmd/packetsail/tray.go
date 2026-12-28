@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"fyne.io/systray"
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 //go:embed assets/tray.png
@@ -27,7 +28,7 @@ func runTray(ctx context.Context) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return diagnostic.Wrap("lock tray instance", err)
 	}
 	defer release()
 
@@ -124,8 +125,9 @@ func runTray(ctx context.Context) error {
 					result = nil
 
 					if err != nil {
-						log.Printf("PacketSail: %v", err)
-						status.SetTitle("Error: " + err.Error())
+						message := diagnostic.Message(err)
+						log.Printf("PacketSail: %s", message)
+						status.SetTitle("Error: " + message)
 					} else {
 						status.SetTitle("Stopped")
 					}

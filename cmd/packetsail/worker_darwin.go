@@ -1,10 +1,7 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"log"
 	"log/syslog"
@@ -13,9 +10,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"golang.org/x/sys/unix"
 )
 
@@ -37,13 +34,13 @@ func runTrayWorker(ctx context.Context, onReady func()) error {
 
 	exe, err := os.Executable()
 	if err != nil {
-		return err
+		return diagnostic.Wrap("locate executable", err)
 	}
 
 	// Use a private directory and a short Unix socket path.
 	dir, err := os.MkdirTemp("/tmp", "packetsail-")
 	if err != nil {
-		return err
+		return diagnostic.Wrap("create worker directory", err)
 	}
 	defer os.RemoveAll(dir)
 
@@ -54,7 +51,7 @@ func runTrayWorker(ctx context.Context, onReady func()) error {
 		Net:  "unix",
 	})
 	if err != nil {
-		return err
+		return diagnostic.Wrap("listen for worker", err)
 	}
 	defer listener.Close()
 
@@ -69,15 +66,12 @@ func runTrayWorker(ctx context.Context, onReady func()) error {
 		strconv.Itoa(os.Geteuid()),
 	)
 
-	var output bytes.Buffer
-	cmd.Stdout = &output
-	cmd.Stderr = &output
-
+	// Leave stdout and stderr unset; osascript output may contain local paths or arguments.
 	cmd.WaitDelay = 5 * time.Second
 
 	if err := cmd.Start(); err != nil {
 		cancelCommand()
-		return err
+		return diagnostic.Wrap("start authorization", err)
 	}
 
 	finished := make(chan struct{})
@@ -115,24 +109,20 @@ func runTrayWorker(ctx context.Context, onReady func()) error {
 		}
 
 		if commandErr != nil {
-			return fmt.Errorf(
-				"authorize PacketSail: %s: %w",
-				strings.TrimSpace(output.String()),
-				commandErr,
-			)
+			return diagnostic.Wrap("authorize or start worker", commandErr)
 		}
 
-		return err
+		return diagnostic.Wrap("accept worker connection", err)
 	}
 	defer conn.Close()
 
 	// Accept connections only from an elevated worker.
 	uid, err := peerUID(conn)
 	if err != nil {
-		return err
+		return diagnostic.Wrap("verify socket peer", err)
 	}
 	if uid != 0 {
-		return errors.New("worker is not running as root")
+		return diagnostic.New("worker is not running as root")
 	}
 
 	// Signal shutdown without closing the receive side of the socket.
@@ -163,15 +153,11 @@ func runTrayWorker(ctx context.Context, onReady func()) error {
 	}
 
 	if commandErr != nil {
-		return fmt.Errorf(
-			"worker: %s: %w",
-			strings.TrimSpace(output.String()),
-			commandErr,
-		)
+		return diagnostic.Wrap("worker", commandErr)
 	}
 
 	if !started {
-		return errors.New("worker exited before startup completed")
+		return diagnostic.New("worker exited before startup completed")
 	}
 
 	return nil
@@ -184,7 +170,7 @@ func runPrivilegedWorker(
 	userID int,
 ) error {
 	if os.Geteuid() != 0 || userID <= 0 {
-		return errors.New("invalid worker privileges")
+		return diagnostic.New("invalid worker privileges")
 	}
 
 	connection, err := net.DialTimeout(
@@ -193,7 +179,7 @@ func runPrivilegedWorker(
 		5*time.Second,
 	)
 	if err != nil {
-		return err
+		return diagnostic.Wrap("connect to tray", err)
 	}
 
 	conn := connection.(*net.UnixConn)
@@ -201,10 +187,10 @@ func runPrivilegedWorker(
 
 	uid, err := peerUID(conn)
 	if err != nil {
-		return err
+		return diagnostic.Wrap("verify socket peer", err)
 	}
 	if uid != uint32(userID) {
-		return errors.New("invalid tray user")
+		return diagnostic.New("invalid tray user")
 	}
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -226,11 +212,15 @@ func runPrivilegedWorker(
 		log.SetOutput(io.Discard)
 	}
 
-	return run(ctx, func() {
+	err = run(ctx, func() {
 		if _, err := conn.Write([]byte{1}); err != nil {
 			cancel()
 		}
 	})
+	if err != nil {
+		log.Print(diagnostic.Message(err))
+	}
+	return err
 }
 
 // peerUID returns the authenticated Unix socket peer's user ID.

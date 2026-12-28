@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 const (
@@ -41,7 +43,7 @@ func (r *Resolver) Lookup(
 	recordType int,
 ) ([]netip.Addr, error) {
 	if recordType != TypeA && recordType != TypeAAAA {
-		return nil, fmt.Errorf("unsupported DNS record type: %d", recordType)
+		return nil, diagnostic.New(fmt.Sprintf("unsupported DNS record type: %d", recordType))
 	}
 
 	query := url.Values{
@@ -56,17 +58,17 @@ func (r *Resolver) Lookup(
 		nil,
 	)
 	if err != nil {
-		return nil, err
+		return nil, diagnostic.Wrap("create DoH request", err)
 	}
 
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, diagnostic.Wrap("send DoH request", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DoH HTTP status: %d", resp.StatusCode)
+		return nil, diagnostic.New(fmt.Sprintf("DoH HTTP status: %d", resp.StatusCode))
 	}
 
 	var result struct {
@@ -79,18 +81,18 @@ func (r *Resolver) Lookup(
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return nil, err
+		return nil, diagnostic.Wrap("decode DoH response", err)
 	}
 
 	// HTTP success does not necessarily indicate DNS success.
 	if result.Status == nil {
-		return nil, fmt.Errorf("missing DNS response status")
+		return nil, diagnostic.New("missing DNS response status")
 	}
 	if *result.Status != 0 {
-		return nil, fmt.Errorf("DNS response status: %d", *result.Status)
+		return nil, diagnostic.New(fmt.Sprintf("DNS response status: %d", *result.Status))
 	}
 	if result.TC {
-		return nil, fmt.Errorf("truncated DNS response")
+		return nil, diagnostic.New("truncated DNS response")
 	}
 
 	var addresses []netip.Addr
@@ -103,12 +105,12 @@ func (r *Resolver) Lookup(
 
 		addr, err := netip.ParseAddr(answer.Data)
 		if err != nil {
-			return nil, fmt.Errorf("invalid DNS address: %w", err)
+			return nil, diagnostic.New("invalid DNS address")
 		}
 
 		if (recordType == TypeA && !addr.Is4()) ||
 			(recordType == TypeAAAA && !addr.Is6()) {
-			return nil, fmt.Errorf("unexpected IP address family: %s", addr)
+			return nil, diagnostic.New("unexpected IP address family")
 		}
 
 		addresses = append(addresses, addr)

@@ -1,12 +1,12 @@
 package splitdns
 
 import (
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"unsafe"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"golang.org/x/sys/windows"
 )
 
@@ -30,7 +30,7 @@ type winDivert struct {
 func openWinDivert() (*winDivert, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return nil, diagnostic.Wrap("locate executable", err)
 	}
 
 	// Load WinDivert from the application directory.
@@ -53,7 +53,7 @@ func openWinDivert() (*winDivert, error) {
 		open, d.recv, d.send, d.checksum, d.shutdown, d.release,
 	} {
 		if err := proc.Find(); err != nil {
-			return nil, err
+			return nil, diagnostic.Wrap("load WinDivert", err)
 		}
 	}
 
@@ -62,7 +62,7 @@ func openWinDivert() (*winDivert, error) {
 		"outbound and !loopback and udp.DstPort == 53",
 	)
 	if err != nil {
-		return nil, err
+		return nil, diagnostic.Wrap("prepare WinDivert filter", err)
 	}
 
 	handle, _, err := open.Call(
@@ -73,7 +73,7 @@ func openWinDivert() (*winDivert, error) {
 	)
 
 	if windows.Handle(handle) == windows.InvalidHandle {
-		return nil, fmt.Errorf("open WinDivert: %w", err)
+		return nil, diagnostic.Wrap("open WinDivert", err)
 	}
 
 	d.handle = windows.Handle(handle)

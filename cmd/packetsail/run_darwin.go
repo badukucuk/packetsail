@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"github.com/badukucuk/packetsail/internal/splitdns"
 	"github.com/badukucuk/packetsail/internal/tlsrelay"
 )
@@ -19,7 +20,7 @@ func run(ctx context.Context, onReady func()) error {
 	// HTTPS clients connect to port 443 by default.
 	listener, err := net.Listen("tcp4", "127.0.0.1:443")
 	if err != nil {
-		return fmt.Errorf("start TLS relay: %w", err)
+		return diagnostic.Wrap("start TLS relay", err)
 	}
 	defer listener.Close()
 
@@ -28,7 +29,7 @@ func run(ctx context.Context, onReady func()) error {
 		fmt.Sprintf("127.0.0.1:%d", dnsPort),
 	)
 	if err != nil {
-		return fmt.Errorf("start DNS server: %w", err)
+		return diagnostic.Wrap("start DNS server", err)
 	}
 	defer dnsConn.Close()
 

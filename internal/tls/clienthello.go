@@ -2,10 +2,11 @@ package tls
 
 import (
 	"encoding/binary"
-	"errors"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
-var errInvalidClientHello = errors.New("invalid or incomplete ClientHello")
+var errInvalidClientHello = diagnostic.New("invalid or incomplete ClientHello")
 
 // ParseClientHello returns the server name and its byte offset
 // within a complete TLS ClientHello handshake message.
@@ -42,7 +43,7 @@ func ParseClientHello(data []byte) (string, int, error) {
 	}
 
 	if pos == len(data) {
-		return "", 0, errors.New("SNI not found")
+		return "", 0, diagnostic.New("SNI not found")
 	}
 
 	extensions, ok := readVector(data, &pos, 2)
@@ -89,7 +90,7 @@ func ParseClientHello(data []byte) (string, int, error) {
 		return string(name), offset, nil
 	}
 
-	return "", 0, errors.New("SNI not found")
+	return "", 0, diagnostic.New("SNI not found")
 }
 
 // readVector reads a TLS length-prefixed field and advances the offset.

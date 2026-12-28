@@ -2,9 +2,10 @@ package tls
 
 import (
 	"encoding/binary"
-	"errors"
 	"io"
 	"slices"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 // Limit the buffered ClientHello data to prevent excessive memory usage.
@@ -25,17 +26,17 @@ func ReadSplitClientHello(r io.Reader) (string, [][]byte, error) {
 		}
 
 		if header[0] != 22 {
-			return "", nil, errors.New("expected TLS handshake record")
+			return "", nil, diagnostic.New("expected TLS handshake record")
 		}
 
 		length := int(binary.BigEndian.Uint16(header[3:5]))
 		if length == 0 || length > maxRecordPayload {
-			return "", nil, errors.New("invalid TLS record length")
+			return "", nil, diagnostic.New("invalid TLS record length")
 		}
 
 		totalSize += recordHeaderSize + length
 		if totalSize > maxClientHelloSize {
-			return "", nil, errors.New("ClientHello exceeds size limit")
+			return "", nil, diagnostic.New("ClientHello exceeds size limit")
 		}
 
 		record := make([]byte, recordHeaderSize+length)
@@ -54,7 +55,7 @@ func ReadSplitClientHello(r io.Reader) (string, [][]byte, error) {
 		}
 
 		if hello[0] != 1 {
-			return "", nil, errors.New("expected ClientHello message")
+			return "", nil, diagnostic.New("expected ClientHello message")
 		}
 
 		messageLength := 4 + (int(hello[1])<<16 |
@@ -97,5 +98,5 @@ func ReadSplitClientHello(r io.Reader) (string, [][]byte, error) {
 		split -= length
 	}
 
-	return "", nil, errors.New("invalid ClientHello split position")
+	return "", nil, diagnostic.New("invalid ClientHello split position")
 }
