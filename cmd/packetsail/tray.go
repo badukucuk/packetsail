@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"log"
 	"sync"
 
@@ -17,7 +18,19 @@ var trayTemplate []byte
 //go:embed assets/tray.ico
 var trayIcon []byte
 
+var errTrayAlreadyRunning = errors.New("tray instance already running")
+
 func runTray(ctx context.Context) error {
+	release, err := acquireTrayInstance()
+	if errors.Is(err, errTrayAlreadyRunning) {
+		showTrayMessage(trayDuplicateMessage)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	ctx, cancel := context.WithCancel(ctx)
 
 	var mu sync.Mutex
@@ -130,6 +143,8 @@ func runTray(ctx context.Context) error {
 				}
 			}
 		}()
+
+		go showTrayMessage(trayStartupMessage)
 	}, shutdown)
 
 	return nil
