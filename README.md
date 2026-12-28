@@ -38,6 +38,14 @@ WinDivert may remain loaded after PacketSail exits. If Windows prevents you from
 
 If security software flags any files, review the detection before proceeding.
 
+### Tray behavior
+
+PacketSail allows only one tray instance at a time.
+
+A brief message is displayed when the tray application is launched. Starting or stopping the network services does not display this message.
+
+On Windows, the PacketSail icon may appear in the hidden system tray icons menu. On macOS, the icon appears in the menu bar.
+
 ### Command-line mode
 
 PacketSail also supports running without the tray interface using the `--cli` flag.
