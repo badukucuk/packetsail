@@ -3,7 +3,6 @@ package tlsrelay
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
 	"log"
 	"net"
@@ -11,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"github.com/badukucuk/packetsail/internal/doh"
 	"github.com/badukucuk/packetsail/internal/tls"
 )
@@ -40,13 +40,13 @@ func Serve(ctx context.Context, listener net.Listener) error {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return err
+			return diagnostic.Wrap("accept relay connection", err)
 		}
 
 		workers.Go(func() {
 			if err := handleConnection(ctx, client, resolver); err != nil &&
 				ctx.Err() == nil {
-				log.Printf("relay: %v", err)
+				log.Printf("relay: %s", diagnostic.Message(err))
 			}
 		})
 	}
@@ -66,22 +66,22 @@ func handleConnection(
 
 	// Limit the time spent waiting for the initial ClientHello.
 	if err := client.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		return err
+		return diagnostic.Wrap("set ClientHello read deadline", err)
 	}
 
 	name, records, err := tls.ReadSplitClientHello(client)
 	if err != nil {
-		return err
+		return diagnostic.Wrap("read ClientHello", err)
 	}
 
 	if err := client.SetReadDeadline(time.Time{}); err != nil {
-		return err
+		return diagnostic.Wrap("clear ClientHello read deadline", err)
 	}
 
 	name = strings.ToLower(name)
 
 	if !isAllowedHost(name) {
-		return fmt.Errorf("unsupported hostname: %q", name)
+		return diagnostic.New("unsupported hostname")
 	}
 
 	upstream, err := dialUpstream(ctx, resolver, name)
@@ -97,7 +97,7 @@ func handleConnection(
 
 	// Limit the time spent forwarding the initial ClientHello.
 	if err := upstream.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
-		return err
+		return diagnostic.Wrap("set upstream write deadline", err)
 	}
 
 	// Join the fragmented TLS records into a single byte stream.
@@ -107,18 +107,18 @@ func handleConnection(
 	for _, chunk := range [][]byte{fragmented[:2], fragmented[2:]} {
 		n, err := upstream.Write(chunk)
 		if err != nil {
-			return err
+			return diagnostic.Wrap("write ClientHello", err)
 		}
 		if n != len(chunk) {
-			return io.ErrShortWrite
+			return diagnostic.Wrap("write ClientHello", io.ErrShortWrite)
 		}
 	}
 
 	if err := upstream.SetWriteDeadline(time.Time{}); err != nil {
-		return err
+		return diagnostic.Wrap("clear upstream write deadline", err)
 	}
 
-	return forward(client, upstream)
+	return diagnostic.Wrap("forward TLS traffic", forward(client, upstream))
 }
 
 // isAllowedHost restricts the relay to Discord-related domains.
@@ -160,7 +160,7 @@ func dialUpstream(
 	for _, recordType := range []int{doh.TypeA, doh.TypeAAAA} {
 		addresses, err := resolver.Lookup(ctx, name, recordType)
 		if err != nil {
-			lastErr = err
+			lastErr = diagnostic.Wrap("resolve upstream", err)
 			continue
 		}
 
@@ -172,15 +172,15 @@ func dialUpstream(
 				return conn, nil
 			}
 
-			lastErr = err
+			lastErr = diagnostic.Wrap("connect upstream", err)
 		}
 	}
 
 	if lastErr != nil {
-		return nil, fmt.Errorf("connect to %s: %w", name, lastErr)
+		return nil, lastErr
 	}
 
-	return nil, fmt.Errorf("no IP addresses found for %s", name)
+	return nil, diagnostic.New("no upstream IP addresses found")
 }
 
 // forward copies encrypted traffic in both directions.

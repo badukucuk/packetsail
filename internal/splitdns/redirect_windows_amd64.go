@@ -2,7 +2,6 @@ package splitdns
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"golang.org/x/sys/windows"
 )
 
@@ -28,7 +28,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 	closeHandle := func() {
 		closeOnce.Do(func() {
 			if err := divert.close(); err != nil {
-				log.Printf("close WinDivert: %v", err)
+				log.Print(diagnostic.Wrap("close WinDivert", err))
 			}
 		})
 	}
@@ -40,7 +40,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 
 		// Stop capturing new packets while allowing queued packets to drain.
 		if err := divert.shutdownReceive(); err != nil {
-			log.Printf("shutdown WinDivert: %v", err)
+			log.Print(diagnostic.Wrap("shutdown WinDivert", err))
 			closeHandle()
 		}
 	})
@@ -63,7 +63,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 	flush.Go(func() {
 		if err := flushDNSCache(flushCtx); err != nil {
 			if flushCtx.Err() == nil {
-				log.Printf("flush DNS cache: %v", err)
+				log.Print(diagnostic.Wrap("flush DNS cache", err))
 			}
 		} else {
 			log.Println("Windows DNS cache cleared")
@@ -91,7 +91,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return fmt.Errorf("receive DNS packet: %w", err)
+			return diagnostic.Wrap("receive DNS packet", err)
 		}
 
 		packet := buffer[:n]
@@ -112,7 +112,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 					continue
 				}
 
-				log.Printf("DNS redirect: %v", err)
+				log.Print(diagnostic.Wrap("DNS redirect", err))
 			}
 		}
 
@@ -121,7 +121,7 @@ func ServeWinDivert(ctx context.Context, onReady func()) error {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return fmt.Errorf("forward DNS packet: %w", err)
+			return diagnostic.Wrap("forward DNS packet", err)
 		}
 	}
 }

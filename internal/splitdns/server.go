@@ -6,6 +6,7 @@ import (
 	"net"
 	"strings"
 
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 	"golang.org/x/net/dns/dnsmessage"
 )
 
@@ -35,7 +36,7 @@ func Serve(ctx context.Context, conn net.PacketConn) error {
 			if ctx.Err() != nil {
 				return nil
 			}
-			return err
+			return diagnostic.Wrap("receive DNS query", err)
 		}
 
 		response, _, err := buildResponse(buffer[:n])

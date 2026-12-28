@@ -2,7 +2,8 @@ package tls
 
 import (
 	"encoding/binary"
-	"errors"
+
+	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
 const (
@@ -15,17 +16,17 @@ const (
 func SplitRecord(record []byte, offset int) ([]byte, []byte, error) {
 	// Content type 22 identifies a TLS handshake record.
 	if len(record) < recordHeaderSize || record[0] != 22 {
-		return nil, nil, errors.New("invalid TLS handshake record")
+		return nil, nil, diagnostic.New("invalid TLS handshake record")
 	}
 
 	length := int(binary.BigEndian.Uint16(record[3:5]))
 
 	if length > maxRecordPayload || len(record) != recordHeaderSize+length {
-		return nil, nil, errors.New("invalid TLS record length")
+		return nil, nil, diagnostic.New("invalid TLS record length")
 	}
 
 	if offset <= 0 || offset >= length {
-		return nil, nil, errors.New("invalid split offset")
+		return nil, nil, diagnostic.New("invalid split offset")
 	}
 
 	payload := record[recordHeaderSize:]

@@ -54,6 +54,10 @@ On Windows, command-line mode requires a console build without the `-H=windowsgu
 
 Press `Ctrl+C` to stop PacketSail in command-line mode.
 
+### Diagnostics and privacy
+
+PacketSail's application diagnostic messages report service operations, error categories and system status codes without including DNS query names, peer connection addresses, user-specific file paths or packet contents. Fixed local listener addresses and ports may appear. PacketSail does not create its own log files or send diagnostic logs to external services. macOS worker diagnostics are sent to the system log. The operating system and external dependencies may maintain their own logs.
+
 ## Development
 
 ### macOS
