@@ -44,7 +44,21 @@ func TestSplitRecord(t *testing.T) {
 		t.Fatal("handshake content changed")
 	}
 
-	if _, _, err := SplitRecord(record, 0); err == nil {
-		t.Fatal("expected an error for invalid split offset")
+	for _, offset := range []int{-1, 0, len(hello), len(hello) + 1} {
+		if _, _, err := SplitRecord(record, offset); err == nil {
+			t.Errorf("expected error for invalid split offset %d", offset)
+		}
+	}
+
+	invalidRecords := [][]byte{
+		record[:4],
+		record[:len(record)-1],
+		append([]byte{23}, record[1:]...),
+	}
+
+	for i, invalid := range invalidRecords {
+		if _, _, err := SplitRecord(invalid, split); err == nil {
+			t.Errorf("expected error for invalid record %d", i)
+		}
 	}
 }
