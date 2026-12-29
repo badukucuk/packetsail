@@ -116,7 +116,7 @@ jobs:
 
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-          go build -trimpath -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
+          go build -trimpath -ldflags="-X main.version=$RELEASE_VERSION" -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
           cp packaging/macos/Info.plist "$app/Contents/"
           cp packaging/macos/app-icon.icns "$app/Contents/Resources/"
 
@@ -148,7 +148,7 @@ jobs:
           $artifacts = Join-Path $root 'artifacts'
           $name = "packetsail-${env:RELEASE_VERSION}-windows-amd64.zip"
 
-          go build -trimpath -ldflags="-H=windowsgui" -o "$stage/packetsail.exe" ./cmd/packetsail
+          go build -trimpath -ldflags="-H=windowsgui -X main.version=$env:RELEASE_VERSION" -o "$stage/packetsail.exe" ./cmd/packetsail
 
           $info = (go version -m "$stage/packetsail.exe") -join "`n"
           Write-Output $info

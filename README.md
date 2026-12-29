@@ -40,6 +40,8 @@ If security software flags any files, review the detection before proceeding.
 
 ### Tray behavior
 
+The tray menu displays the current PacketSail version.
+
 PacketSail allows only one tray instance at a time.
 
 A brief message is displayed when the tray application is launched. Starting or stopping the network services does not display this message.
@@ -49,6 +51,8 @@ On Windows, the PacketSail icon may appear in the hidden system tray icons menu.
 ### Command-line mode
 
 PacketSail also supports running without the tray interface using the `--cli` flag.
+
+Use `--version` to display the current PacketSail version.
 
 On Windows, command-line mode requires a console build without the `-H=windowsgui` linker flag.
 

@@ -52,6 +52,9 @@ func runTray(ctx context.Context) error {
 		systray.SetTemplateIcon(trayTemplate, trayIcon)
 		systray.SetTooltip("PacketSail")
 
+		versionItem := systray.AddMenuItem("PacketSail "+version, "")
+		versionItem.Disable()
+
 		status := systray.AddMenuItem("Stopped", "")
 		status.Disable()
 

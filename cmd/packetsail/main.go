@@ -14,9 +14,13 @@ import (
 	"github.com/badukucuk/packetsail/internal/diagnostic"
 )
 
+var version = "dev"
+
 func main() {
 	flags := flag.NewFlagSet("PacketSail", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+
+	showVersion := flags.Bool("version", false, "Show PacketSail version")
 
 	cli := flags.Bool("cli", false, "Run in command-line mode")
 	workerSocket := flags.String("worker-socket", "", "Internal worker socket")
@@ -29,6 +33,11 @@ func main() {
 		}
 		log.Println("Invalid command-line arguments. Use --help for usage.")
 		os.Exit(2)
+	}
+
+	if *showVersion {
+		fmt.Printf("PacketSail %s\n", version)
+		return
 	}
 
 	ctx, stop := signal.NotifyContext(
