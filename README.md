@@ -111,6 +111,12 @@ GitHub Actions runs these checks on Windows (x64) and macOS (ARM64) for pushes t
 
 Live traffic redirection and tray behavior require manual platform testing.
 
+### Release packages
+
+The Release packages workflow builds Windows AMD64 and macOS ARM64 distribution archives from the selected Git revision. Packaging pull requests and manual branch runs produce commit-based test packages. Pushing a `vX.Y.Z` tag produces versioned packages.
+
+Download the platform artifacts from the workflow run after both jobs succeed. Each contains the distribution archive and its SHA-256 checksum; the Windows artifact also includes the verified WinDivert source archive and its checksum. Review and test the packages before attaching them to a GitHub release. The workflow does not publish releases automatically.
+
 ## Dependencies
 
 - [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) — DNS message parsing and encoding (BSD-3-Clause).
