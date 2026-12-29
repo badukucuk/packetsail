@@ -191,7 +191,7 @@ jobs:
 
           foreach ($file in (Get-ChildItem -LiteralPath $artifacts -Filter '*.zip' -File)) {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
-            "$hash  $($file.Name)" | Set-Content -LiteralPath "$($file.FullName).sha256" -Encoding ascii
+            "$hash  $($file.Name)`n" | Set-Content -LiteralPath "$($file.FullName).sha256" -Encoding ascii -NoNewline
           }
 
       - uses: actions/upload-artifact@v7
