@@ -1,0 +1,202 @@
+name: Release packages
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+      - 'go.mod'
+      - 'go.sum'
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: darwin-arm64
+          - os: windows-2025
+            platform: windows-amd64
+
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Verify source
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Prepare package and licenses
+        run: |
+          # Use a version tag for releases, and a commit-based name for test packages.
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            version="$GITHUB_REF_NAME"
+          else
+            version="dev-${GITHUB_SHA:0:7}"
+          fi
+          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+
+          # Normalize native Windows paths for Git Bash.
+          shell_path() {
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              cygpath -u "$1"
+            else
+              printf '%s\n' "$1"
+            fi
+          }
+
+          # Keep packaging outputs outside the Git checkout.
+          root="$(shell_path "$RUNNER_TEMP")/packetsail-release"
+          stage="$root/stage"
+          licenses="$stage/licenses"
+
+          mkdir -p "$stage" "$root/artifacts" "$licenses/go"
+          cp README.md LICENSE "$stage/"
+
+          go mod download
+          go_root="$(shell_path "$(go env GOROOT)")"
+          cp "$go_root/LICENSE" "$go_root/PATENTS" "$licenses/go/"
+
+          # Include the Go standard library's vendored dependency licenses.
+          for name in crypto net sys text; do
+            source="$go_root/src/vendor/golang.org/x/$name"
+            target="$licenses/go/vendor/x-$name"
+            mkdir -p "$target"
+            cp "$source/LICENSE" "$source/PATENTS" "$target/"
+          done
+
+          # Copy licenses from the exact module versions selected by go.mod.
+          while read -r name module; do
+            source="$(shell_path "$(go list -m -f '{{.Dir}}' "$module")")"
+            target="$licenses/$name"
+            mkdir -p "$target"
+            cp "$source/LICENSE" "$target/"
+            if [[ -f "$source/PATENTS" ]]; then
+              cp "$source/PATENTS" "$target/"
+            fi
+          done <<'MODULES'
+          systray fyne.io/systray
+          dbus github.com/godbus/dbus/v5
+          x-net golang.org/x/net
+          x-sys golang.org/x/sys
+          MODULES
+
+      - name: Package macOS
+        if: matrix.platform == 'darwin-arm64'
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+          CGO_ENABLED: '1'
+        run: |
+          root="$RUNNER_TEMP/packetsail-release"
+          app="$root/stage/PacketSail.app"
+          name="packetsail-$RELEASE_VERSION-darwin-arm64.tar.gz"
+
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+          go build -trimpath -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
+          cp packaging/macos/Info.plist "$app/Contents/"
+          cp packaging/macos/app-icon.icns "$app/Contents/Resources/"
+
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
+
+          info="$(go version -m "$app/Contents/MacOS/packetsail")"
+          printf '%s\n' "$info"
+          grep -F "vcs.revision=$(git rev-parse HEAD)" <<< "$info"
+          grep -F "vcs.modified=false" <<< "$info"
+
+          COPYFILE_DISABLE=1 tar -C "$root/stage" --uid 0 --gid 0 --uname root --gname wheel -czf "$root/artifacts/$name" .
+          cd "$root/artifacts"
+          shasum -a 256 "$name" > "$name.sha256"
+
+      - name: Package Windows
+        if: matrix.platform == 'windows-amd64'
+        shell: pwsh
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+
+          $root = Join-Path $env:RUNNER_TEMP 'packetsail-release'
+          $stage = Join-Path $root 'stage'
+          $artifacts = Join-Path $root 'artifacts'
+          $name = "packetsail-${env:RELEASE_VERSION}-windows-amd64.zip"
+
+          go build -trimpath -ldflags="-H=windowsgui" -o "$stage/packetsail.exe" ./cmd/packetsail
+
+          $info = (go version -m "$stage/packetsail.exe") -join "`n"
+          Write-Output $info
+          $commit = git rev-parse HEAD
+          if (!$info.Contains("vcs.revision=$commit") -or !$info.Contains("vcs.modified=false")) {
+            throw 'Unexpected build revision or dirty checkout'
+          }
+
+          # Download the official archives and verify the pinned SHA-256 values.
+          $binary = Join-Path $root 'WinDivert-2.2.2-A.zip'
+          $source = Join-Path $artifacts 'WinDivert-2.2.2-Source.zip'
+
+          Invoke-WebRequest -Uri 'https://github.com/basil00/WinDivert/releases/download/v2.2.2/WinDivert-2.2.2-A.zip' -OutFile $binary
+          Invoke-WebRequest -Uri 'https://reqrypt.org/download/WinDivert-2.2.2-Source.zip' -OutFile $source
+
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $binary).Hash -ne '63cb41763bb4b20f600b6de04e991a9c2be73279e317d4d82f237b150c5f3f15') {
+            throw 'Unexpected WinDivert binary archive checksum'
+          }
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $source).Hash -ne '8e904fbeef2a6180ffc533e9b636afd14282af7510e421a9cb381d978302acd9') {
+            throw 'Unexpected WinDivert source archive checksum'
+          }
+
+          $extracted = Join-Path $root 'windivert'
+          Expand-Archive -LiteralPath $binary -DestinationPath $extracted
+          $driver = Join-Path $extracted 'WinDivert-2.2.2-A'
+
+          Copy-Item -LiteralPath "$driver/x64/WinDivert.dll" -Destination $stage
+          Copy-Item -LiteralPath "$driver/x64/WinDivert64.sys" -Destination $stage
+
+          $licenses = @(Get-ChildItem -LiteralPath $driver -Filter 'LICENSE*' -File)
+          if ($licenses.Count -eq 0) {
+            throw 'WinDivert license is missing'
+          }
+          $licenseDir = New-Item -ItemType Directory -Path "$stage/licenses/windivert" -Force
+          foreach ($license in $licenses) {
+            Copy-Item -LiteralPath $license.FullName -Destination $licenseDir.FullName
+          }
+
+          Compress-Archive -Path "$stage/*" -DestinationPath "$artifacts/$name" -CompressionLevel Optimal
+
+          foreach ($file in (Get-ChildItem -LiteralPath $artifacts -Filter '*.zip' -File)) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Set-Content -LiteralPath "$($file.FullName).sha256" -Encoding ascii
+          }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packetsail-${{ matrix.platform }}
+          path: ${{ runner.temp }}/packetsail-release/artifacts/
+          if-no-files-found: error
+          compression-level: 0
