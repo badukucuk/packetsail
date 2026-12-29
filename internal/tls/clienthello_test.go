@@ -53,3 +53,25 @@ func buildClientHello(extensions []byte) []byte {
 
 	return data
 }
+
+func TestRejectMalformedClientHello(t *testing.T) {
+	tests := []struct {
+		name       string
+		extensions []byte
+	}{
+		{"truncated extension", []byte{0, 0, 0, 16}},
+		{"empty hostname", []byte{0, 0, 0, 5, 0, 3, 0, 0, 0}},
+		{"invalid hostname length", []byte{0, 0, 0, 6, 0, 4, 0, 0, 2, 'a'}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hello := buildClientHello(tt.extensions)
+
+			name, offset, err := ParseClientHello(hello)
+			if err == nil || name != "" || offset != 0 {
+				t.Fatal("malformed ClientHello must be rejected")
+			}
+		})
+	}
+}
