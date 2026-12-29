@@ -1,138 +1,246 @@
-# PacketSail
+<p align="center">
+  <img src="docs/assets/logo.png" alt="PacketSail logo" width="128">
+</p>
 
-PacketSail is an open-source network tool designed to provide lightweight Discord connectivity on Windows and macOS.
+<h1 align="center">PacketSail</h1>
 
-## Status
+<p align="center">
+  Lightweight, open-source Discord connectivity for Windows and macOS.
+</p>
 
-PacketSail is in early development and has been tested on:
+<p align="center">
+  <a href="https://github.com/badukucuk/packetsail/releases/latest">
+    <img src="https://img.shields.io/github/v/release/badukucuk/packetsail?style=flat-square&color=0891b2" alt="Latest release">
+  </a>
+  <a href="https://github.com/badukucuk/packetsail/actions/workflows/ci.yml">
+    <img src="https://github.com/badukucuk/packetsail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI">
+  </a>
+  <a href="go.mod">
+    <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="License">
+  </a>
+</p>
 
-- macOS (Apple silicon).
-- Windows 11 (x64).
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-Apple%20silicon-111827?style=flat-square&logo=apple&logoColor=white" alt="macOS Apple silicon">
+  <img src="https://img.shields.io/badge/Windows%2011-x64-0078D4?style=flat-square" alt="Windows 11 x64">
+</p>
+
+<p align="center">
+  <a href="https://github.com/badukucuk/packetsail/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Latest%20Release-0891b2?style=for-the-badge" alt="Download latest release">
+  </a>
+</p>
+
+## Overview
+
+PacketSail provides Discord connectivity through local network services without relying on an external VPN or proxy server.
+
+It uses temporary, platform-specific network routing without permanently modifying system DNS or proxy settings.
+
+PacketSail has no user accounts, analytics, telemetry, or user tracking.
+
+## Before You Start
+
+> [!WARNING]
+> - **macOS:** PacketSail is ad-hoc signed but not notarized. Gatekeeper may display a warning that Apple could not verify whether the application is free of malware.
+> - **Windows:** Security software may flag or quarantine WinDivert components.
+>
+> - Review any security warnings before proceeding.
+
+> [!IMPORTANT]
+> - On Windows, keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as `packetsail.exe`.
+>
+> - WinDivert may remain loaded after PacketSail exits. If application files cannot be deleted or replaced, restart Windows and try again before launching PacketSail.
+
+## Getting Started
+
+PacketSail is in early development and has been tested on the following platforms:
+
+| Platform | Architecture | Application |
+|---|---|---|
+| macOS | Apple silicon (ARM64) | `PacketSail.app` |
+| Windows 11 | x64 (AMD64) | `packetsail.exe` |
+
+1. Download the appropriate package from the [Releases](https://github.com/badukucuk/packetsail/releases/latest) page.
+2. Extract the archive and launch PacketSail.
+3. Locate the PacketSail icon and select **Start**.
+
+Administrator privileges are required. Windows requests them when launching the application, while macOS requests them when starting the network services.
+
+On macOS, the icon appears in the menu bar. On Windows, it may appear under the hidden system tray icons.
+
+Select **Stop** to disable network services or **Quit** to exit the application.
+
+If you encounter an issue, report it on the [Issues](https://github.com/badukucuk/packetsail/issues) page.
 
 ## Features
 
+- Native system tray and menu bar controls.
+- Single-instance application behavior.
+- Lightweight, local network services.
+- Temporary, domain-specific DNS routing.
+- Network cleanup after normal or unexpected termination.
+- Privacy-conscious application diagnostics.
+
+## Privacy
+
+PacketSail does not collect user data for analytics or tracking purposes.
+
+Network data is processed in memory as needed to provide connectivity. PacketSail does not persist packet contents or browsing activity.
+
+PacketSail does not create its own log files or send application diagnostics to external services.
+
+Diagnostic messages exclude DNS query names, peer connection addresses, user-specific file paths, and packet contents. Fixed local listener addresses, ports, and system status codes may appear.
+
+macOS worker diagnostics are sent to the system log. Operating systems and external dependencies may maintain their own logs.
+
+DNS resolution uses Google Public DNS over HTTPS. Encrypted TLS traffic is relayed without decrypting its contents.
+
+## Development
+
+<details>
+<summary><strong>Technical Overview</strong></summary>
+
+<br>
+
 - DNS-over-HTTPS resolution using Google Public DNS.
+- Windows DNS redirection is limited to unencrypted, outbound, non-loopback UDP DNS queries.
 - IPv4 and IPv6 address resolution.
 - TLS ClientHello parsing and SNI extraction.
 - TLS handshake record and TCP write splitting.
 - Local TLS relay for Discord traffic.
-- Temporary domain-specific DNS routing on macOS.
+- Temporary supplemental DNS configuration on macOS.
 - WinDivert-based DNS redirection on Windows.
-- Native system tray controls on Windows and macOS.
+- Windows DNS cache cleanup at startup.
+- Single-instance native tray interface.
 
-## Usage
+</details>
 
-Download and extract the archive for your platform from the [Releases](https://github.com/badukucuk/packetsail/releases) page.
+<details>
+<summary><strong>Build from Source — macOS</strong></summary>
 
-### macOS
-
-Open `PacketSail.app` and select Start from the menu bar. Administrator privileges are requested when starting the network services.
-
-### Windows
-
-Open `packetsail.exe`, approve the administrator permission prompt, and select Start from the system tray.
-
-Keep `WinDivert.dll` and `WinDivert64.sys` in the same directory as the executable.
-
-WinDivert may remain loaded after PacketSail exits. If Windows prevents you from deleting or replacing the application files, restart your computer and try again before launching PacketSail.
-
-If security software flags any files, review the detection before proceeding.
-
-### Tray behavior
-
-The tray menu displays the current PacketSail version.
-
-PacketSail allows only one tray instance at a time.
-
-A brief message is displayed when the tray application is launched. Starting or stopping the network services does not display this message.
-
-On Windows, the PacketSail icon may appear in the hidden system tray icons menu. On macOS, the icon appears in the menu bar.
-
-### Command-line mode
-
-PacketSail also supports running without the tray interface using the `--cli` flag.
-
-Use `--version` to display the current PacketSail version.
-
-On Windows, command-line mode requires a console build without the `-H=windowsgui` linker flag.
-
-Press `Ctrl+C` to stop PacketSail in command-line mode.
-
-### Diagnostics and privacy
-
-PacketSail's application diagnostic messages report service operations, error categories and system status codes without including DNS query names, peer connection addresses, user-specific file paths or packet contents. Fixed local listener addresses and ports may appear. PacketSail does not create its own log files or send diagnostic logs to external services. macOS worker diagnostics are sent to the system log. The operating system and external dependencies may maintain their own logs.
-
-## Development
-
-### macOS
+<br>
 
 Requires Go, Xcode Command Line Tools, and administrator privileges.
 
-    work=$(mktemp -d)
-    app="$work/PacketSail.app"
+```bash
+work=$(mktemp -d)
+app="$work/PacketSail.app"
 
-    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-    CGO_ENABLED=1 go build -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
+CGO_ENABLED=1 go build -o "$app/Contents/MacOS/packetsail" ./cmd/packetsail
 
-    cp packaging/macos/Info.plist "$app/Contents/"
-    cp packaging/macos/app-icon.icns "$app/Contents/Resources/"
+cp packaging/macos/Info.plist "$app/Contents/"
+cp packaging/macos/app-icon.icns "$app/Contents/Resources/"
 
-    open "$app"
+open "$app"
+```
 
-### Windows
+</details>
+
+<details>
+<summary><strong>Build from Source — Windows</strong></summary>
+
+<br>
 
 Requires Windows x64, Go, administrator privileges, and [WinDivert 2.2.2](https://github.com/basil00/WinDivert/releases/tag/v2.2.2).
 
-    New-Item -ItemType Directory -Path "$env:TEMP\PacketSail" -Force
-    go build -ldflags="-H=windowsgui" -o "$env:TEMP\PacketSail\packetsail.exe" ./cmd/packetsail
+```powershell
+New-Item -ItemType Directory -Path "$env:TEMP\PacketSail" -Force
+
+go build -ldflags="-H=windowsgui" -o "$env:TEMP\PacketSail\packetsail.exe" ./cmd/packetsail
+```
 
 Place the x64 `WinDivert.dll` and `WinDivert64.sys` files in the same directory as `packetsail.exe`.
 
 Run from an elevated PowerShell session:
 
-    & "$env:TEMP\PacketSail\packetsail.exe"
+```powershell
+& "$env:TEMP\PacketSail\packetsail.exe"
+```
 
-WinDivert may be flagged by security software. Obtain it from the official release page and verify any security alerts before proceeding.
-
-Windows DNS redirection handles unencrypted UDP DNS queries. DNS-over-HTTPS, TCP DNS, and loopback DNS queries are not redirected.
-
-PacketSail clears the Windows DNS client cache once at startup to avoid stale DNS results.
-
-To regenerate the Windows application resources after changing the icon or manifest:
+To regenerate Windows application resources after changing the icon or manifest:
 
 ```powershell
 go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico packaging/windows/app-icon.ico -manifest packaging/windows/app.manifest -o cmd/packetsail/rsrc_windows_amd64.syso
 ```
 
-### Testing
+</details>
 
-    go vet ./...
-    go build ./...
-    go test ./...
+<details>
+<summary><strong>Command-Line Mode</strong></summary>
 
-GitHub Actions runs these checks on Windows (x64) and macOS (ARM64) for pushes to `main` and pull requests targeting `main`.
+<br>
 
-Live traffic redirection and tray behavior require manual platform testing.
+PacketSail also supports running without the tray interface.
 
-### Release packages
+```bash
+packetsail --cli
+```
 
-The Release packages workflow builds Windows AMD64 and macOS ARM64 distribution archives from the selected Git revision. Packaging pull requests and manual branch runs produce commit-based test packages. Pushing a `vX.Y.Z` tag produces versioned packages.
+Press `Ctrl+C` to stop PacketSail.
 
-Download the platform artifacts from the workflow run after both jobs succeed. Each contains the distribution archive and its SHA-256 checksum; the Windows artifact also includes the verified WinDivert source archive and its checksum. Review and test the packages before attaching them to a GitHub release. The workflow does not publish releases automatically.
+The current source supports displaying the application version:
+
+```bash
+packetsail --version
+```
+
+On Windows, command-line mode requires a console build without the `-H=windowsgui` linker flag.
+
+</details>
+
+<details>
+<summary><strong>Testing and CI</strong></summary>
+
+<br>
+
+```bash
+go vet ./...
+go build ./...
+go test ./...
+```
+
+GitHub Actions runs these checks on Windows and macOS for pushes to `main` and pull requests targeting `main`.
+
+Live traffic redirection, recovery, and tray behavior require manual platform testing.
+
+</details>
+
+<details>
+<summary><strong>Release Packaging</strong></summary>
+
+<br>
+
+The Release packages workflow builds Windows AMD64 and macOS ARM64 distribution archives from the selected Git revision.
+
+- Pull requests affecting packaging and manual branch runs produce commit-based test packages.
+- Pushing a `vX.Y.Z` tag produces versioned packages.
+- Packages include third-party licenses and SHA-256 checksums.
+- Windows artifacts also include the verified WinDivert source archive and its checksum.
+
+Packages must be reviewed and tested before publishing. The workflow does not publish GitHub releases automatically.
+
+</details>
 
 ## Dependencies
 
-- [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) — DNS message parsing and encoding (BSD-3-Clause).
-- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) — Platform-specific system API access (BSD-3-Clause).
-- [fyne.io/systray](https://github.com/fyne-io/systray) — Native system tray interface (Apache-2.0).
-- [WinDivert](https://github.com/basil00/WinDivert) — Windows packet interception (LGPL-3.0).
+| Dependency | Purpose | License |
+|---|---|---|
+| [golang.org/x/net](https://pkg.go.dev/golang.org/x/net) | DNS message handling | BSD-3-Clause |
+| [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) | System APIs | BSD-3-Clause |
+| [fyne.io/systray](https://github.com/fyne-io/systray) | Native tray interface | Apache-2.0 |
+| [WinDivert](https://github.com/basil00/WinDivert) | Windows packet interception | LGPL-3.0 |
 
 ## License
 
 PacketSail is licensed under the [MIT License](LICENSE).
 
-Binary releases include the applicable third-party license texts. Windows releases bundle WinDivert under the LGPLv3 license, with its corresponding source archive provided alongside the release.
+Applicable third-party license texts are included in binary releases. The corresponding WinDivert source archive is distributed alongside Windows releases.
 
 ## Project Purpose
 
