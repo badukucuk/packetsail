@@ -30,6 +30,7 @@ func TestBuildPacketResponse(t *testing.T) {
 			}
 
 			query := dnsmessage.Message{
+				Header: dnsmessage.Header{ID: 1234},
 				Questions: []dnsmessage.Question{
 					{
 						Name:  name,
@@ -117,6 +118,58 @@ func TestBuildPacketResponse(t *testing.T) {
 
 			if int(binary.BigEndian.Uint16(udpReply[4:6])) != len(udpReply) {
 				t.Fatal("incorrect UDP length")
+			}
+
+			var response dnsmessage.Message
+
+			if err := response.Unpack(udpReply[8:]); err != nil {
+				t.Fatal(err)
+			}
+
+			if !response.Response || response.ID != query.ID || response.RCode != dnsmessage.RCodeSuccess {
+				t.Fatal("unexpected DNS response")
+			}
+
+			// Modify copies to preserve the original packet.
+			changeByte := func(offset int, value byte) []byte {
+				modified := bytes.Clone(packet)
+				modified[offset] = value
+				return modified
+			}
+
+			type packetCase struct {
+				name   string
+				packet []byte
+			}
+
+			invalid := []packetCase{
+				{"empty packet", nil},
+				{"truncated IP header", packet[:headerSize-1]},
+				{"truncated packet", packet[:len(packet)-1]},
+				{"unsupported IP version", changeByte(0, 0x70)},
+				{"non-DNS port", changeByte(headerSize+3, 54)},
+				{"invalid UDP length", changeByte(headerSize+5, 0)},
+			}
+
+			if headerSize == 20 {
+				invalid = append(invalid,
+					packetCase{"TCP packet", changeByte(9, 6)},
+					packetCase{"fragmented IPv4", changeByte(6, 0x20)},
+					packetCase{"invalid IPv4 header length", changeByte(0, 0x44)},
+				)
+			} else {
+				invalid = append(invalid,
+					packetCase{"TCP packet", changeByte(6, 6)},
+					packetCase{"IPv6 fragment header", changeByte(6, 44)},
+				)
+			}
+
+			for _, tc := range invalid {
+				t.Run(tc.name, func(t *testing.T) {
+					if buildPacketResponse(tc.packet) != nil {
+						t.Fatal("unsupported packet should not be redirected")
+					}
+				})
 			}
 		})
 	}
